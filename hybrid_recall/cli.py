@@ -14,7 +14,7 @@ from .adapters import EMBEDDED
 from .report import load_results, render_markdown, render_plots
 from .runner import run_suite, write_results
 from .workload import generate as gen_mod
-from .workload.groundtruth import compute_ground_truth
+from .workload.groundtruth import compute_component_truth, fuse_component_truth
 from .workload.schema import Workload
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,8 +53,10 @@ def cmd_gen(args: argparse.Namespace) -> int:
     wl.save(wdir)
     print("  computing exact ground truth ...", flush=True)
     t0 = time.perf_counter()
-    gt = compute_ground_truth(wl)
+    components = compute_component_truth(wl)
+    gt = fuse_component_truth(wl, components)
     (wdir / "ground_truth.json").write_text(json.dumps(gt))
+    (wdir / "component_truth.json").write_text(json.dumps(components))
     print(f"  ground truth in {time.perf_counter()-t0:.1f}s -> {wdir/'ground_truth.json'}", flush=True)
     return 0
 
@@ -66,12 +68,21 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 2
     wl = Workload.load(wdir)
     gt = json.loads((wdir / "ground_truth.json").read_text())
+    # Written by `gen` since per-signal recall was added; older workloads lack it.
+    ct_path = wdir / "component_truth.json"
+    component_truth = json.loads(ct_path.read_text()) if ct_path.exists() else None
     engines = args.engines.split(",") if args.engines else list(EMBEDDED)
     workdir = Path(args.workdir) if args.workdir else (ROOT / ".bench_work" / args.scale)
     workdir.mkdir(parents=True, exist_ok=True)
     print(f"running engines {engines} on scale '{args.scale}'", flush=True)
     payload = run_suite(
-        wl, gt, engines, workdir, concurrency=args.concurrency, max_queries=args.max_queries or None
+        wl,
+        gt,
+        engines,
+        workdir,
+        concurrency=args.concurrency,
+        max_queries=args.max_queries or None,
+        component_truth=component_truth,
     )
     path = write_results(payload, RESULTS)
     print(f"wrote {path}", flush=True)

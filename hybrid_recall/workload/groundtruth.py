@@ -102,17 +102,42 @@ def graph_proximity_topn(
     return [cid for cid, _ in ranked[:pool_n]]
 
 
-def compute_ground_truth(wl: Workload) -> dict[str, list[str]]:
-    """query id -> ordered top-k chunk ids (the exact fused answer)."""
+def compute_component_truth(wl: Workload) -> dict[str, dict[str, list[str]]]:
+    """signal -> query id -> the exact top-`pool_n` chunk ids for that signal alone.
+
+    These are the three rankings the fused truth is built from. Scoring an engine's
+    per-signal ranking against them shows which signal loses recall, which the fused
+    number cannot: an approximate vector index, a tokenizer mismatch and a graph bug
+    all lower the same fused figure.
+    """
     wl.ensure_index()
     m = wl.meta
     bm25 = _BM25Index([c.text for c in wl.chunks])
     chunk_id_by_idx = [c.id for c in wl.chunks]
-    truth: dict[str, list[str]] = {}
+    truth: dict[str, dict[str, list[str]]] = {"vector": {}, "fts": {}, "graph": {}}
     for q in wl.queries:
         qv = wl.query_emb[q.vec_idx]
-        vec_ids = [chunk_id_by_idx[i] for i in exact_vector_topn(qv, wl.chunk_emb, m.pool_n)]
-        bm25_ids = [chunk_id_by_idx[i] for i in bm25.top(q.text.split(), m.pool_n)]
-        graph_ids = graph_proximity_topn(wl, q.seed_entity, m.graph_hops, m.pool_n)
-        truth[q.id] = rrf_fuse([vec_ids, bm25_ids, graph_ids], k=m.k, rrf_k=m.rrf_k)
+        truth["vector"][q.id] = [
+            chunk_id_by_idx[i] for i in exact_vector_topn(qv, wl.chunk_emb, m.pool_n)
+        ]
+        truth["fts"][q.id] = [chunk_id_by_idx[i] for i in bm25.top(q.text.split(), m.pool_n)]
+        truth["graph"][q.id] = graph_proximity_topn(wl, q.seed_entity, m.graph_hops, m.pool_n)
     return truth
+
+
+def fuse_component_truth(wl: Workload, components: dict[str, dict[str, list[str]]]) -> dict[str, list[str]]:
+    """query id -> ordered top-k chunk ids (the exact fused answer)."""
+    m = wl.meta
+    return {
+        q.id: rrf_fuse(
+            [components["vector"][q.id], components["fts"][q.id], components["graph"][q.id]],
+            k=m.k,
+            rrf_k=m.rrf_k,
+        )
+        for q in wl.queries
+    }
+
+
+def compute_ground_truth(wl: Workload) -> dict[str, list[str]]:
+    """query id -> ordered top-k chunk ids (the exact fused answer)."""
+    return fuse_component_truth(wl, compute_component_truth(wl))

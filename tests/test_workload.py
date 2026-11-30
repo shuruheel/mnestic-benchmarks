@@ -8,7 +8,11 @@ from pathlib import Path
 from hybrid_recall.fusion import rrf_fuse
 from hybrid_recall.metrics import recall_at_k
 from hybrid_recall.workload import generate as g
-from hybrid_recall.workload.groundtruth import compute_ground_truth
+from hybrid_recall.workload.groundtruth import (
+    compute_component_truth,
+    compute_ground_truth,
+    fuse_component_truth,
+)
 from hybrid_recall.workload.schema import Workload
 
 TINY = dict(
@@ -25,6 +29,19 @@ def test_generation_deterministic():
     gt1, gt2 = compute_ground_truth(wl1), compute_ground_truth(wl2)
     assert gt1 == gt2
     assert all(len(v) == TINY["k"] for v in gt1.values())
+
+
+def test_component_truth_fuses_to_ground_truth():
+    """The per-signal lists are the ones the fused truth is built from, at pool depth."""
+    wl = _gen()
+    components = compute_component_truth(wl)
+    assert set(components) == {"vector", "fts", "graph"}
+    assert fuse_component_truth(wl, components) == compute_ground_truth(wl)
+    for q in wl.queries:
+        assert len(components["vector"][q.id]) == wl.meta.pool_n
+        for sig in components:
+            ids = components[sig][q.id]
+            assert len(ids) <= wl.meta.pool_n and len(set(ids)) == len(ids)
 
 
 def test_save_load_roundtrip():

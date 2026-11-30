@@ -157,6 +157,40 @@ def render_markdown(payload: dict) -> str:
                 f"{_p50('fusion')} | {_fmt(r['latency_ms'].get('p50', 0))} |"
             )
 
+    # --- per-signal recall ---
+    rec = [r for r in ok if r.get("leg_recall")]
+    if rec:
+        k = meta["k"]
+        pool = meta["pool_n"]
+        lines.append("\n## Recall of each signal on its own\n")
+        lines.append(
+            "Each signal's ranking scored against the exact ranking for that signal alone "
+            f"(the three lists the fused truth is built from): `@{k}` is the overlap of the "
+            f"top {k}, `@{pool}` the overlap of the whole candidate pool handed to fusion. "
+            "The fused figure cannot show which signal loses recall. Full-text and graph "
+            "rankings contain ties, so a value just under 1.000 there can be tie order at the "
+            "cut-off, not a missed document. `Index parameters` is what the adapter declares; "
+            "compare approximate indexes only at matching build and search widths.\n"
+        )
+        lines.append(
+            f"| Engine | vector @{k} | vector @{pool} | full-text @{k} | full-text @{pool} | "
+            f"graph @{k} | graph @{pool} | Index parameters |"
+        )
+        lines.append("|---|---|---|---|---|---|---|---|")
+        for r in rec:
+            lr = r["leg_recall"]
+
+            def _r(sig, name):
+                v = lr.get(sig, {}).get(name)
+                return _fmt(v, 3) if v is not None else "n/a"
+
+            params = ", ".join(f"{a}={b}" for a, b in (r.get("index_params") or {}).items()) or "—"
+            lines.append(
+                f"| **{r['engine']}** | {_r('vector', 'at_k')} | {_r('vector', 'at_pool')} | "
+                f"{_r('fts', 'at_k')} | {_r('fts', 'at_pool')} | {_r('graph', 'at_k')} | "
+                f"{_r('graph', 'at_pool')} | {params} |"
+            )
+
     # --- filtered vector axis ---
     filt = [r for r in ok if r.get("filtered")]
     if filt:
