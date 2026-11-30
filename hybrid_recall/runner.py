@@ -149,6 +149,7 @@ def _mixed_phase(
     writes = _mixed_writes(wl, n)
     write_ms: list[float] = []
     query_ms: list[float] = []
+    query_legs: dict[str, list[float]] = {}
     hits = {"vector": 0, "fts": 0, "graph": 0, "fused": 0}
     probes = 0
     errors: list[BaseException] = []
@@ -190,8 +191,10 @@ def _mixed_phase(
         try:
             i = 0
             while not done.is_set():
-                _, dt = time_call(reader.query, specs[i % len(specs)])
+                out, dt = time_call(reader.query, specs[i % len(specs)])
                 query_ms.append(dt * 1000.0)
+                for leg, ms in out.leg_ms.items():
+                    query_legs.setdefault(leg, []).append(ms)
                 i += 1
         except BaseException as exc:  # noqa: BLE001
             errors.append(exc)
@@ -220,6 +223,8 @@ def _mixed_phase(
         "write_ms": percentiles(write_ms),
         "queries": len(query_ms),
         "query_ms": percentiles(query_ms),
+        # per signal, to show which leg a slow mixed query spent its time in
+        "query_leg_ms": {leg: percentiles(v) for leg, v in query_legs.items()},
         "probes": probes,
         "ryw_vector": _frac("vector", caps.vector),
         "ryw_fts": _frac("fts", caps.fts),

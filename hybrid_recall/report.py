@@ -259,6 +259,30 @@ def render_markdown(payload: dict) -> str:
                 f"{_p(x['ryw_fused'])} |"
             )
 
+        legged_mix = [r for r in mix if r["mixed"].get("query_leg_ms")]
+        if legged_mix:
+            lines.append(
+                "\nWhere the mixed-phase query time goes, per signal: p50 / p99 in ms, "
+                "alone → while writing.\n"
+            )
+            lines.append("| Engine | vector | full-text | graph |")
+            lines.append("|---|---|---|---|")
+            for r in legged_mix:
+                alone = r.get("leg_latency_ms", {})
+                mixed = r["mixed"]["query_leg_ms"]
+
+                def _leg(leg, alone=alone, mixed=mixed):
+                    if leg not in mixed:
+                        return "n/a"
+                    a = alone.get(leg, {})
+                    b = mixed[leg]
+                    return (
+                        f"{_fmt(a.get('p50', 0))} / {_fmt(a.get('p99', 0))} → "
+                        f"{_fmt(b.get('p50', 0))} / {_fmt(b.get('p99', 0))}"
+                    )
+
+                lines.append(f"| **{r['engine']}** | {_leg('vector')} | {_leg('fts')} | {_leg('graph')} |")
+
     # --- filtered vector axis ---
     filt = [r for r in ok if r.get("filtered")]
     if filt:
