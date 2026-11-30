@@ -9,6 +9,7 @@ DuckDB serves all three signals in-process, but:
 
 from __future__ import annotations
 
+import copy
 import time
 from pathlib import Path
 
@@ -16,7 +17,15 @@ import duckdb
 
 from ..graphwalk import bfs_chunk_ranking
 from ..workload.schema import Workload, WorkloadMeta, chunk_kind
-from .base import Adapter, BuildStats, Capabilities, IngestStats, QuerySpec, dir_size_bytes
+from .base import (
+    Adapter,
+    BuildStats,
+    Capabilities,
+    IngestStats,
+    QuerySpec,
+    dir_size_bytes,
+    durability_tier,
+)
 
 _BATCH = 5000
 
@@ -56,6 +65,13 @@ class DuckDBAdapter(Adapter):
         con.execute("CREATE TABLE edges (src VARCHAR, dst VARCHAR)")
         con.execute("CREATE TABLE mentions (cid VARCHAR, eid VARCHAR)")
         self._con = con
+        # DuckDB fsyncs its WAL on every commit and has no setting to skip it, so it runs
+        # at the power-loss tier whatever is requested.
+        tier = durability_tier()
+        self.durability_setting = "WAL fsync on every commit (no setting to disable)" + (
+            "; process tier requested, not available" if tier == "process" else ""
+        )
+        self.durability_survives = "power loss"
 
     def ingest(self, wl: Workload) -> IngestStats:
         t0 = time.perf_counter()
@@ -140,14 +156,30 @@ class DuckDBAdapter(Adapter):
         return bfs_chunk_ranking(neighbors, chunks_of, spec.seed_entity, spec.hops, spec.pool_n)
 
     def upsert_memory(self, cid: str, text: str, vector, entity_ids: list[str]) -> None:
-        self._con.execute(
-            "INSERT INTO chunks VALUES (?, ?, ?, ?)",
-            (cid, text, [float(x) for x in vector], chunk_kind(cid)),
-        )
-        if entity_ids:
-            self._con.executemany(
-                "INSERT INTO mentions VALUES (?, ?)", [(cid, e) for e in entity_ids]
+        # One transaction for the chunk and its mentions: one commit, one WAL fsync.
+        con = self._con
+        con.execute("BEGIN TRANSACTION")
+        try:
+            con.execute(
+                "INSERT INTO chunks VALUES (?, ?, ?, ?)",
+                (cid, text, [float(x) for x in vector], chunk_kind(cid)),
             )
+            if entity_ids:
+                con.executemany("INSERT INTO mentions VALUES (?, ?)", [(cid, e) for e in entity_ids])
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+
+    def open_reader(self) -> "DuckDBAdapter":
+        # A cursor is a second connection to the same database, usable from another thread.
+        reader = copy.copy(self)
+        reader._con = self._con.cursor()
+        return reader
+
+    def close_reader(self, reader: Adapter) -> None:
+        if reader is not self:
+            reader._con.close()
 
     def teardown(self) -> None:
         try:

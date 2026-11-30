@@ -21,6 +21,7 @@ the scored recall comparison, to keep that comparison fair.
 from __future__ import annotations
 
 import abc
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +30,21 @@ import numpy as np
 
 from ..fusion import rrf_fuse
 from ..workload.schema import Workload, WorkloadMeta
+
+
+# Durability every engine is asked to run at (BENCH_DURABILITY, `run --durability`).
+#   power   : a committed write survives an OS crash or power loss (fsync on commit)
+#   process : a committed write survives a process crash only (no fsync on commit)
+# An engine that cannot run at the requested tier records what it actually does in
+# `durability_setting`, and the report shows it.
+DURABILITY_TIERS = ("power", "process")
+
+
+def durability_tier() -> str:
+    tier = os.environ.get("BENCH_DURABILITY", "power").lower()
+    if tier not in DURABILITY_TIERS:
+        raise ValueError(f"BENCH_DURABILITY must be one of {DURABILITY_TIERS}, got {tier!r}")
+    return tier
 
 
 @dataclass
@@ -89,6 +105,20 @@ class Adapter(abc.ABC):
     def __init__(self) -> None:
         self.version: str = "unknown"
         self.meta: WorkloadMeta | None = None
+        # what the engine does on commit at the requested tier, set in setup()
+        self.durability_setting: str = "engine default (not configured)"
+        self.durability_survives: str = "unknown"  # "power loss" | "process crash" | "unknown"
+
+    # --- concurrent reads (mixed read/write phase) -------------------------
+    def open_reader(self) -> "Adapter":
+        """A handle that can run queries on another thread while this one writes.
+        Thread-safe adapters return themselves; others open a second connection."""
+        if getattr(self, "thread_safe", False):
+            return self
+        raise NotImplementedError
+
+    def close_reader(self, reader: "Adapter") -> None:  # noqa: B027  (optional)
+        pass
 
     # --- lifecycle (override) -------------------------------------------
     @abc.abstractmethod

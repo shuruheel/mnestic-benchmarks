@@ -34,6 +34,7 @@ def render_markdown(payload: dict) -> str:
         f"pool_n: {meta['pool_n']} | graph_hops: {meta['graph_hops']} | rrf_k: {meta['rrf_k']}\n"
         f"- **embeddings**: {'real (sentence-transformers)' if meta['real_embeddings'] else 'synthetic, text-derived'} | seed: {meta['seed']}\n"
         f"- **environment**: {env['platform']} | Python {env['python']} | {env['processor']}\n"
+        f"- **durability**: `{payload.get('durability', 'not recorded')}` (see *Durability as run*)\n"
         f"- **generated**: {payload['generated_at']}\n"
     )
 
@@ -200,6 +201,62 @@ def render_markdown(payload: dict) -> str:
                 f"{_r('fts', 'at_k')} | {_r('fts', 'at_pool')} | {_r('graph', 'at_k')} | "
                 f"{_r('graph', 'at_pool')} | {_fmt(r.get('recall_at_k_strict', r['recall_at_k']), 3)} | "
                 f"{params} |"
+            )
+
+    # --- durability as run ---
+    dur = [r for r in ok if r.get("durability")]
+    if dur:
+        lines.append("\n## Durability as run\n")
+        lines.append(
+            "Every engine is asked to run at one durability tier: `power` means a committed "
+            "write survives an OS crash or power loss (fsync on commit), `process` that it "
+            "survives a process crash only. Write latency is only comparable between engines "
+            "at the same tier. An engine with no setting for the requested tier runs at what "
+            "it does, shown here.\n"
+        )
+        lines.append("| Engine | requested | setting as run | committed write survives |")
+        lines.append("|---|---|---|---|")
+        for r in dur:
+            d = r["durability"]
+            lines.append(
+                f"| **{r['engine']}** | {d.get('requested', '')} | {d.get('setting', '')} | "
+                f"{d.get('survives', '')} |"
+            )
+
+    # --- mixed reads and writes ---
+    mix = [r for r in ok if r.get("mixed")]
+    if mix:
+        mx0 = mix[0]["mixed"]
+        lines.append("\n## Mixed reads and writes\n")
+        lines.append(
+            f"One thread writes new memories at {mx0['offered_writes_per_s']:.0f} per second for "
+            f"{mx0['seconds_offered']:.0f} s while another runs fused queries back to back. "
+            "`alone` is the serial query pass with no writes. An engine that cannot keep up "
+            "with the offered rate shows a lower achieved rate. Read-your-writes is probed "
+            "right after every tenth write, on the writing connection. Deferring index work "
+            "lowers write latency and moves cost to queries and freshness, so read these "
+            "columns together.\n"
+        )
+        lines.append(
+            "| Engine | writes/s achieved | write p50 | write p99 | query p50 alone | "
+            "query p50 mixed | query p99 alone | query p99 mixed | RYW vector | RYW full-text | "
+            "RYW graph | RYW fused |"
+        )
+        lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
+
+        def _p(x):
+            return "n/a" if x is None else f"{x * 100:.0f}%"
+
+        for r in mix:
+            x = r["mixed"]
+            lat = r.get("latency_ms", {})
+            lines.append(
+                f"| **{r['engine']}** | {_fmt(x['achieved_writes_per_s'], 1)} | "
+                f"{_fmt(x['write_ms'].get('p50', 0))} | {_fmt(x['write_ms'].get('p99', 0))} | "
+                f"{_fmt(lat.get('p50', 0))} | {_fmt(x['query_ms'].get('p50', 0))} | "
+                f"{_fmt(lat.get('p99', 0))} | {_fmt(x['query_ms'].get('p99', 0))} | "
+                f"{_p(x['ryw_vector'])} | {_p(x['ryw_fts'])} | {_p(x['ryw_graph'])} | "
+                f"{_p(x['ryw_fused'])} |"
             )
 
     # --- filtered vector axis ---

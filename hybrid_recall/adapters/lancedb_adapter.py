@@ -8,8 +8,10 @@ practice means a separate graph store is needed for graph-augmented memory.
 
 from __future__ import annotations
 
+import copy
 import os
 import time
+from datetime import timedelta
 from pathlib import Path
 
 os.environ.setdefault("LANCE_LOG", "error")  # quiet the Rust-side autoprojection warnings
@@ -18,7 +20,15 @@ import lancedb  # noqa: E402
 import pyarrow as pa  # noqa: E402
 
 from ..workload.schema import Workload, WorkloadMeta, chunk_kind
-from .base import Adapter, BuildStats, Capabilities, IngestStats, QuerySpec, dir_size_bytes
+from .base import (
+    Adapter,
+    BuildStats,
+    Capabilities,
+    IngestStats,
+    QuerySpec,
+    dir_size_bytes,
+    durability_tier,
+)
 
 _BATCH = 10000
 
@@ -58,6 +68,12 @@ class LanceDBAdapter(Adapter):
             ]
         )
         self._tbl = self._db.create_table("chunks", schema=self._schema)
+        # Lance commits each add as a new dataset version; whether a local write is fsynced
+        # is not documented, and there is no setting for it.
+        self.durability_setting = "engine default; fsync on local disk not documented, no setting" + (
+            f" ({durability_tier()} tier requested)"
+        )
+        self.durability_survives = "unknown"
 
     def ingest(self, wl: Workload) -> IngestStats:
         t0 = time.perf_counter()
@@ -126,6 +142,15 @@ class LanceDBAdapter(Adapter):
             .to_list()
         )
         return [r["cid"] for r in rows]
+
+    def open_reader(self) -> "LanceDBAdapter":
+        # A second handle that checks for new table versions on every read, so it sees
+        # rows the writer added.
+        reader = copy.copy(self)
+        db = lancedb.connect(str(self._dir), read_consistency_interval=timedelta(0))
+        reader._db = db
+        reader._tbl = db.open_table("chunks")
+        return reader
 
     def upsert_memory(self, cid: str, text: str, vector, entity_ids: list[str]) -> None:
         # entity_ids ignored — LanceDB has no graph. Vector is searchable immediately;

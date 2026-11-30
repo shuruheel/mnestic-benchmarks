@@ -29,6 +29,9 @@ on:
       mnestic_ef_construction:
         description: "mnestic HNSW build width (128 matches DuckDB's VSS default; results before 2026-12 used 64)"
         default: "128"
+      durability:
+        description: "power (fsync on commit) | process (no fsync on commit), applied to every engine that has a setting"
+        default: "power"
       mnestic_wheel_run:
         description: "optional: run id of a shuruheel/mnestic python-publish run; installs its linux x86_64 wheel instead of the PyPI release"
         default: ""
@@ -79,6 +82,7 @@ jobs:
         env:
           MNESTIC_BACKEND: ${{ inputs.backend }}
           MNESTIC_EF_CONSTRUCTION: ${{ inputs.mnestic_ef_construction }}
+          BENCH_DURABILITY: ${{ inputs.durability }}
         run: hybrid-recall run --scale "${{ inputs.scale }}" --engines "${{ inputs.engines }}" --report --plots
 
       # RocksDB writes its own LOG beside the data: cache geometry at open,
@@ -103,7 +107,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reference-${{ inputs.scale }}-mnestic-${{ inputs.mnestic_wheel_run && format('run{0}', inputs.mnestic_wheel_run) || inputs.mnestic_version }}-${{ inputs.backend }}-efc${{ inputs.mnestic_ef_construction }}-${{ github.run_id }}
+          name: reference-${{ inputs.scale }}-mnestic-${{ inputs.mnestic_wheel_run && format('run{0}', inputs.mnestic_wheel_run) || inputs.mnestic_version }}-${{ inputs.backend }}-efc${{ inputs.mnestic_ef_construction }}-${{ inputs.durability }}-${{ github.run_id }}
           path: |
             runner.txt
             results/*.json
