@@ -90,6 +90,7 @@ def test_adapter_runs(engine, workload_and_gt):
     mixed = res.mixed
     assert mixed["writes"] == 20 and mixed["queries"] > 0
     assert mixed["probes"] == 2
+    assert set(mixed["query_leg_ms"]) >= {"vector", "fusion"}
     if caps.vector:
         assert mixed["ryw_vector"] == 1.0
 
