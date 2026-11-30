@@ -39,6 +39,15 @@ def render_markdown(payload: dict) -> str:
 
     # --- main results table ---
     lines.append("\n## Results\n")
+    if any(r.get("recall_tie_consistent") for r in ok):
+        lines.append(
+            "Recall counts full-text score ties the engine's way: many documents share a "
+            "BM25 score on this corpus, any of the tied documents is a correct answer at a "
+            "cut-off, and each engine is scored against the exact ranking with ties in its "
+            "own order. An engine loses recall only for returning a lower-scored document in "
+            "place of a higher-scored one. The per-signal table below also gives the figure "
+            "against the oracle's fixed tie order, which was the only one reported before.\n"
+        )
     lines.append(
         "| Engine | recall@{k} | p50 ms | p95 ms | p99 ms | QPS (1 thr) | build s | "
         "ingest rows/s | disk MB | query RSS MB | round-trips |".format(k=meta["k"])
@@ -167,16 +176,17 @@ def render_markdown(payload: dict) -> str:
             "Each signal's ranking scored against the exact ranking for that signal alone "
             f"(the three lists the fused truth is built from): `@{k}` is the overlap of the "
             f"top {k}, `@{pool}` the overlap of the whole candidate pool handed to fusion. "
-            "The fused figure cannot show which signal loses recall. Full-text and graph "
-            "rankings contain ties, so a value just under 1.000 there can be tie order at the "
-            "cut-off, not a missed document. `Index parameters` is what the adapter declares; "
-            "compare approximate indexes only at matching build and search widths.\n"
+            "The fused figure cannot show which signal loses recall. Full-text is scored with "
+            "ties in the engine's own order where the workload carries the data for it; "
+            "`fused, oracle tie order` is the fused recall against the oracle's fixed tie "
+            "order instead. `Index parameters` is what the adapter declares; compare "
+            "approximate indexes only at matching build and search widths.\n"
         )
         lines.append(
             f"| Engine | vector @{k} | vector @{pool} | full-text @{k} | full-text @{pool} | "
-            f"graph @{k} | graph @{pool} | Index parameters |"
+            f"graph @{k} | graph @{pool} | fused, oracle tie order | Index parameters |"
         )
-        lines.append("|---|---|---|---|---|---|---|---|")
+        lines.append("|---|---|---|---|---|---|---|---|---|")
         for r in rec:
             lr = r["leg_recall"]
 
@@ -188,7 +198,8 @@ def render_markdown(payload: dict) -> str:
             lines.append(
                 f"| **{r['engine']}** | {_r('vector', 'at_k')} | {_r('vector', 'at_pool')} | "
                 f"{_r('fts', 'at_k')} | {_r('fts', 'at_pool')} | {_r('graph', 'at_k')} | "
-                f"{_r('graph', 'at_pool')} | {params} |"
+                f"{_r('graph', 'at_pool')} | {_fmt(r.get('recall_at_k_strict', r['recall_at_k']), 3)} | "
+                f"{params} |"
             )
 
     # --- filtered vector axis ---

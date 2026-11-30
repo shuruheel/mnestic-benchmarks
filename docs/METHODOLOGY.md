@@ -55,6 +55,26 @@ The oracle is pure NumPy/Python (`hybrid_recall/workload/groundtruth.py`):
 fused with the **same** canonical RRF the engines use. `recall@k = |engine_topk ∩
 truth_topk| / k`. Recall is measured against this oracle, never against another engine.
 
+**Full-text ties.** In the synthetic corpus every chunk has the same number of tokens and
+a term almost never repeats within a chunk, so a BM25 score depends only on which query
+terms match and many chunks share a score (about one in five of an exact top 100 sits on
+the cut-off score at the `small` scale). Any chunk tied at a cut-off is a correct answer.
+The oracle lists ties in document order, which happens to be SQLite's rowid order, so
+scoring against that list alone cost every other engine about four points of recall for
+its tie order. Each engine is therefore scored against the exact ranking **with ties in
+its own order**: chunks are ordered by exact BM25 score, and among equal scores the ones
+the engine returned come first. An engine still loses recall for returning a lower-scored
+chunk in place of a higher-scored one. The fused truth is built from that ranking, and the
+report also gives fused recall against the oracle's fixed tie order (`recall_at_k_strict`
+in the results file), the only figure reported before December 2026. Graph ties are not
+affected: every adapter sorts by (hop, chunk id), as the oracle does.
+
+**Vector index parameters.** Approximate indexes are compared at matching build widths.
+mnestic's HNSW index is built with `m: 16, ef_construction: 128`, DuckDB's VSS defaults.
+Results before December 2026 built mnestic at 64, which lowered its vector recall at the
+`medium` scale; `MNESTIC_EF_CONSTRUCTION=64` reproduces them. Each adapter's parameters
+are printed in the report's per-signal table.
+
 ## Fair fusion
 
 Every engine that fuses in application code uses the **identical** `rrf_fuse()` function, so

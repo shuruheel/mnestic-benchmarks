@@ -9,9 +9,11 @@ from hybrid_recall.fusion import rrf_fuse
 from hybrid_recall.metrics import recall_at_k
 from hybrid_recall.workload import generate as g
 from hybrid_recall.workload.groundtruth import (
+    ExactBM25Scorer,
     compute_component_truth,
     compute_ground_truth,
     fuse_component_truth,
+    tie_consistent_ranking,
 )
 from hybrid_recall.workload.schema import Workload
 
@@ -35,13 +37,47 @@ def test_component_truth_fuses_to_ground_truth():
     """The per-signal lists are the ones the fused truth is built from, at pool depth."""
     wl = _gen()
     components = compute_component_truth(wl)
-    assert set(components) == {"vector", "fts", "graph"}
+    assert {"vector", "fts", "graph", "fts_idf", "fts_avgdl"} <= set(components)
     assert fuse_component_truth(wl, components) == compute_ground_truth(wl)
     for q in wl.queries:
         assert len(components["vector"][q.id]) == wl.meta.pool_n
-        for sig in components:
+        for sig in ("vector", "fts", "graph"):
             ids = components[sig][q.id]
             assert len(ids) <= wl.meta.pool_n and len(set(ids)) == len(ids)
+
+
+def test_scorer_matches_the_oracle_and_ties_follow_the_engine():
+    wl = _gen()
+    components = compute_component_truth(wl)
+    scorer = ExactBM25Scorer(wl, components["fts_idf"], components["fts_avgdl"])
+    pool = wl.meta.pool_n
+    saw_tie = False
+    for q in wl.queries[:20]:
+        exact = components["fts"][q.id]
+
+        def score(cid, _q=q.id):
+            return scorer.score(_q, cid)
+
+        # the on-demand scorer reproduces the oracle's order: scores never increase
+        scores = [score(c) for c in exact]
+        assert all(a >= b for a, b in zip(scores, scores[1:]))
+        # an engine that is exact up to tie order is its own truth: reverse every tie group
+        reordered = sorted(reversed(exact), key=lambda c: -score(c))
+        saw_tie = saw_tie or reordered != exact
+        assert tie_consistent_ranking(exact, reordered, score, pool) == reordered
+        # a chunk scoring below the cut-off, returned in place of a better one, stays out
+        worse = next(c.id for c in wl.chunks if score(c.id) < scores[-1])
+        wrong = [worse, *exact[:-1]]
+        assert worse not in tie_consistent_ranking(exact, wrong, score, pool)
+        # a chunk tied with the cut-off that the oracle left out counts when returned
+        tied_out = next(
+            (c.id for c in wl.chunks if c.id not in set(exact) and score(c.id) == scores[-1]),
+            None,
+        )
+        if tied_out is not None:
+            swapped = [*exact[:-1], tied_out]
+            assert tie_consistent_ranking(exact, swapped, score, pool) == swapped
+    assert saw_tie, "the tiny workload should contain BM25 ties for this test to bite"
 
 
 def test_save_load_roundtrip():

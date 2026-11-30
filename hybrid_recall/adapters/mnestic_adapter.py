@@ -33,7 +33,7 @@ def _mnestic_version(module) -> str:
 
 class MnesticAdapter(Adapter):
     name = "mnestic"
-    _ef_construction = 64  # overridden in setup() from MNESTIC_EF_CONSTRUCTION
+    _ef_construction = 128  # overridden in setup() from MNESTIC_EF_CONSTRUCTION
     thread_safe = True  # CozoDbPy releases the GIL on run_script
     capabilities = Capabilities(
         vector=True,
@@ -66,9 +66,11 @@ class MnesticAdapter(Adapter):
         else:
             path = str(workdir / "store.db")
         self._backend = backend
-        # HNSW build width. 64 is this benchmark's long-standing setting; DuckDB's VSS
-        # index defaults to 128, so MNESTIC_EF_CONSTRUCTION lets a run match it.
-        self._ef_construction = int(os.environ.get("MNESTIC_EF_CONSTRUCTION", "64"))
+        # HNSW build width. 128 matches DuckDB's VSS default, the other HNSW engine here,
+        # so the two indexes are built alike. Results before 2026-12 used 64, which cost
+        # mnestic vector recall at larger scales (0.86-0.88 against 0.95 at 400k chunks);
+        # MNESTIC_EF_CONSTRUCTION=64 reproduces them.
+        self._ef_construction = int(os.environ.get("MNESTIC_EF_CONSTRUCTION", "128"))
         self.index_params = {
             "m": 16,
             "ef_construction": self._ef_construction,
