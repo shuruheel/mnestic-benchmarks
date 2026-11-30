@@ -46,7 +46,16 @@ def test_adapter_runs(engine, workload_and_gt):
         pytest.skip(f"{engine}: {mod} not installed")
     wl, gt, components = workload_and_gt
     with tempfile.TemporaryDirectory() as d:
-        res = run_engine(engine, wl, gt, Path(d), concurrency=2, component_truth=components)
+        res = run_engine(
+            engine,
+            wl,
+            gt,
+            Path(d),
+            concurrency=2,
+            component_truth=components,
+            mixed_rate=20.0,
+            mixed_seconds=1.0,
+        )
     if engine == "kuzu" and not res.ok:
         pytest.skip(f"kuzu unavailable (expected — archived): {res.error[:80]}")
     assert res.ok, f"{engine} failed: {res.error}"
@@ -70,3 +79,33 @@ def test_adapter_runs(engine, workload_and_gt):
     if caps.graph:
         # graph proximity is exact in every engine that has it: same BFS, same tie order
         assert res.leg_recall["graph"]["at_pool"] > 0.99
+    # exact filtered strategies are exact
+    for strategy in ("exact_scan", "exact_where"):
+        if strategy in res.filtered:
+            assert res.filtered[strategy]["recall"] == 1.0, (strategy, res.filtered[strategy])
+    # durability is recorded at the requested tier
+    assert res.durability["requested"] == "power"
+    assert res.durability["setting"]
+    # the mixed phase ran: writes landed while another thread queried
+    mixed = res.mixed
+    assert mixed["writes"] == 20 and mixed["queries"] > 0
+    assert mixed["probes"] == 2
+    if caps.vector:
+        assert mixed["ryw_vector"] == 1.0
+
+
+@pytest.mark.parametrize("engine", ["mnestic", "sqlite"])
+def test_process_tier_is_recorded(engine, workload_and_gt, monkeypatch):
+    if not _have(_IMPORT[engine]):
+        pytest.skip(f"{engine}: {_IMPORT[engine]} not installed")
+    monkeypatch.setenv("BENCH_DURABILITY", "process")
+    wl, gt, components = workload_and_gt
+    with tempfile.TemporaryDirectory() as d:
+        res = run_engine(engine, wl, gt, Path(d), concurrency=1, mixed_rate=0)
+    assert res.ok, res.error
+    assert res.durability == {
+        "requested": "process",
+        "setting": res.durability["setting"],
+        "survives": "process crash",
+    }
+    assert res.mixed == {}

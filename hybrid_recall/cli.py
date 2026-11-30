@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -74,7 +75,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     engines = args.engines.split(",") if args.engines else list(EMBEDDED)
     workdir = Path(args.workdir) if args.workdir else (ROOT / ".bench_work" / args.scale)
     workdir.mkdir(parents=True, exist_ok=True)
-    print(f"running engines {engines} on scale '{args.scale}'", flush=True)
+    os.environ["BENCH_DURABILITY"] = args.durability
+    print(f"running engines {engines} on scale '{args.scale}' (durability: {args.durability})", flush=True)
     payload = run_suite(
         wl,
         gt,
@@ -83,6 +85,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         concurrency=args.concurrency,
         max_queries=args.max_queries or None,
         component_truth=component_truth,
+        mixed_rate=args.mixed_rate,
+        mixed_seconds=args.mixed_seconds,
     )
     path = write_results(payload, RESULTS)
     print(f"wrote {path}", flush=True)
@@ -175,6 +179,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--engines", default="", help="comma list; default = embedded engines")
     r.add_argument("--workdir", default="", help="engine working dir (default .bench_work/<scale>)")
     r.add_argument("--concurrency", type=int, default=8)
+    r.add_argument(
+        "--durability",
+        choices=("power", "process"),
+        default=os.environ.get("BENCH_DURABILITY", "power"),
+        help="power: every engine fsyncs on commit where it can; process: no fsync on commit",
+    )
+    r.add_argument("--mixed-rate", type=float, default=20.0, help="writes/s in the mixed phase (0 = skip)")
+    r.add_argument("--mixed-seconds", type=float, default=30.0, help="length of the mixed phase")
     r.add_argument(
         "--max-queries",
         type=int,

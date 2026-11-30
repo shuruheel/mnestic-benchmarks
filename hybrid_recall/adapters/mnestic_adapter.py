@@ -16,7 +16,15 @@ import time
 from pathlib import Path
 
 from ..workload.schema import Workload, WorkloadMeta, chunk_kind
-from .base import Adapter, BuildStats, Capabilities, IngestStats, QuerySpec, dir_size_bytes
+from .base import (
+    Adapter,
+    BuildStats,
+    Capabilities,
+    IngestStats,
+    QuerySpec,
+    dir_size_bytes,
+    durability_tier,
+)
 
 _BATCH = 2000
 
@@ -77,6 +85,15 @@ class MnesticAdapter(Adapter):
             "ef_search": "max(64, pool_n)",
         }
         self._db = mnestic.CozoDbPy(backend, path, "{}")
+        # Durability tier: fsync each committing transaction ("power") or not ("process").
+        # On RocksDB the default is no fsync; on SQLite the default is synchronous=FULL.
+        durable = durability_tier() == "power"
+        self._db.set_durable_writes(durable)
+        self.durability_setting = (
+            f"set_durable_writes({durable}) on {backend}"
+            + (": fsync on commit" if durable else ": WAL written, no fsync")
+        )
+        self.durability_survives = "power loss" if durable else "process crash"
         try:
             base = _mnestic_version(mnestic)
         except Exception:  # noqa: BLE001
@@ -154,7 +171,7 @@ class MnesticAdapter(Adapter):
     # built to test (a global ANN prefix, then the type check); search_filter_ef*
     # prunes the ef-wide candidate pool inside the index search, so it cannot see
     # past ef; partial_index is an HNSW index over that kind only; exact_scan is
-    # a full cosine scan of the kind's rows.
+    # an exact cosine scan of the kind's rows, found through a secondary index on kind.
     filter_strategies = (
         "post_filter",
         "search_filter_ef100",
@@ -165,6 +182,10 @@ class MnesticAdapter(Adapter):
     )
 
     def prepare_filtered(self, kind: str) -> None:
+        # Secondary index on kind, the counterpart of SQLite's idx_chunks_kind; the
+        # exact_scan strategy reads the kind's rows through it instead of scanning the
+        # whole relation (104.8 -> 5.5 ms at 40k chunks, identical results).
+        self._run("::index create chunk:by_kind {kind, cid}")
         self._run(
             f"::hnsw create chunk:vec_{kind} {{ dim: {self.dim}, m: 16, dtype: F32, "
             f"fields: [emb], distance: Cosine, ef_construction: {self._ef_construction}, "
@@ -192,7 +213,7 @@ class MnesticAdapter(Adapter):
             )
         elif strategy == "exact_scan":
             script = (
-                "?[cid, dist] := *chunk{cid, kind, emb}, kind == $kind, "
+                "?[cid, dist] := *chunk:by_kind{kind: $kind, cid}, *chunk{cid, emb}, "
                 "dist = cos_dist(emb, vec($qv)) :order dist :limit $k"
             )
         else:
@@ -272,15 +293,14 @@ class MnesticAdapter(Adapter):
         return [row[0] for row in res["rows"]][: spec.k]
 
     def upsert_memory(self, cid: str, text: str, vector, entity_ids: list[str]) -> None:
-        self._run(
-            "?[cid, text, emb] <- $r :put chunk {cid => text, emb}",
-            {"r": [[cid, text, [float(x) for x in vector]]]},
-        )
+        # One script, so the chunk and its mentions commit in one transaction, as the
+        # other transactional engines write them.
+        script = "{?[cid, text, emb, kind] <- $r :put chunk {cid => text, emb, kind}}"
+        params: dict = {"r": [[cid, text, [float(x) for x in vector], chunk_kind(cid)]]}
         if entity_ids:
-            self._run(
-                "?[cid, eid] <- $r :put mention {cid, eid}",
-                {"r": [[cid, eid] for eid in entity_ids]},
-            )
+            script += "{?[cid, eid] <- $m :put mention {cid, eid}}"
+            params["m"] = [[cid, eid] for eid in entity_ids]
+        self._run(script, params)
 
     # --- lifecycle axis --------------------------------------------------
     def reopen(self, meta: WorkloadMeta, workdir: Path) -> None:

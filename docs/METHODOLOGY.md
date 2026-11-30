@@ -120,8 +120,39 @@ struggles with:
   prefix, a search-time filter at several `ef`, a partial index over the kind, an exact
   scan, SQL `WHERE`, LanceDB pre/post-filter. Recall is against an exact NumPy top-k over
   the `article` chunks only. A post-filter fails when the global prefix holds few matches;
-  a search-time filter that prunes the `ef`-wide pool cannot see past `ef`.
-- **Incremental upsert latency** — the per-memory write + index-maintenance cost.
+  a search-time filter that prunes the `ef`-wide pool cannot see past `ef`. The exact
+  strategies of SQLite and mnestic both read the kind's rows through a secondary index on
+  `kind`, created in `prepare_filtered`; DuckDB scans its `kind` column, and LanceDB filters
+  with its own prefilter.
+- **Incremental upsert latency** — the per-memory write + index-maintenance cost. Every
+  transactional engine writes a memory (the chunk and its entity links) in **one
+  transaction**, so each upsert pays for exactly one commit.
+- **Durability tiers.** Write latency depends on whether a commit waits for `fsync`, so
+  every engine is asked to run at one tier (`run --durability`, `BENCH_DURABILITY`;
+  default `power`):
+  - `power`: a committed write survives an OS crash or power loss. mnestic
+    `set_durable_writes(True)`; SQLite `journal_mode=WAL, synchronous=FULL`; DuckDB fsyncs
+    its WAL on every commit by design.
+  - `process`: a committed write survives a process crash only. mnestic
+    `set_durable_writes(False)` (RocksDB writes its WAL without fsync); SQLite
+    `journal_mode=WAL, synchronous=NORMAL`. DuckDB has no setting to skip the fsync and
+    stays at `power`.
+
+  LanceDB has no durability setting and does not document whether a local write is
+  fsynced; it runs at its default in both tiers. The report's *Durability as run* table
+  records what each engine actually did. Results before December 2026 ran mnestic without
+  fsync and SQLite in rollback-journal mode with `synchronous=FULL`.
+- **Mixed reads and writes.** The phases above write and read in turn. Agent memory does
+  both at once, and an engine that defers index work trades write latency for query
+  latency or freshness, which only shows when they overlap. The last phase writes new
+  memories at a fixed rate (`--mixed-rate`, default 20 per second, for `--mixed-seconds`,
+  default 30) on one thread while a second thread runs fused queries back to back on its
+  own connection. It reports the write rate achieved, write latency, query latency next to
+  the same queries run alone, and read-your-writes, probed on the writing connection right
+  after every tenth write. Each written memory is a near copy of a random corpus chunk: its
+  text plus one unique token, its entity links, and its vector with a little noise, so the
+  probe ranks it first in every signal that has indexed it. Recall is not scored in this
+  phase, because the new memories change the exact answers.
 - **Capability flags** — `transactional` (chunk + edges + indexes commit atomically),
   `time-travel` (query memory as-of a past point), `incremental index`, and
   `systems needed` (how many separate stores a real deployment of that engine requires for

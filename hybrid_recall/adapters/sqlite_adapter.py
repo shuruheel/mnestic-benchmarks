@@ -9,6 +9,7 @@ SQLite serves all three signals *in one file*, but:
 
 from __future__ import annotations
 
+import copy
 import time
 from pathlib import Path
 
@@ -17,7 +18,15 @@ import sqlite_vec
 
 from ..graphwalk import bfs_chunk_ranking
 from ..workload.schema import Workload, WorkloadMeta, chunk_kind
-from .base import Adapter, BuildStats, Capabilities, IngestStats, QuerySpec, dir_size_bytes
+from .base import (
+    Adapter,
+    BuildStats,
+    Capabilities,
+    IngestStats,
+    QuerySpec,
+    dir_size_bytes,
+    durability_tier,
+)
 
 _BATCH = 5000
 
@@ -51,16 +60,37 @@ class SQLiteAdapter(Adapter):
         self._dir = workdir
         self._path = workdir / "store.db"
         self.version = sqlite_vec.__version__ if hasattr(sqlite_vec, "__version__") else ""
-        con = apsw.Connection(str(self._path))
-        con.enableloadextension(True)
-        con.loadextension(sqlite_vec.loadable_path())
-        con.enableloadextension(False)
+        con = self._connect()
+        # WAL lets the mixed phase read on a second connection while this one writes.
+        # synchronous=FULL fsyncs the WAL on every commit; NORMAL syncs only at checkpoint.
+        con.execute("PRAGMA journal_mode=WAL")
+        durable = durability_tier() == "power"
+        con.execute(f"PRAGMA synchronous={'FULL' if durable else 'NORMAL'}")
+        self.durability_setting = f"journal_mode=WAL, synchronous={'FULL' if durable else 'NORMAL'}"
+        self.durability_survives = "power loss" if durable else "process crash"
         con.execute(f"CREATE VIRTUAL TABLE vchunks USING vec0(embedding float[{self.dim}])")
         con.execute("CREATE TABLE chunks (rid INTEGER PRIMARY KEY, cid TEXT, text TEXT, kind TEXT)")
         con.execute("CREATE VIRTUAL TABLE fchunks USING fts5(text, content='')")
         con.execute("CREATE TABLE edges (src TEXT, dst TEXT)")
         con.execute("CREATE TABLE mentions (cid TEXT, eid TEXT)")
         self._con = con
+
+    def _connect(self) -> "apsw.Connection":
+        con = apsw.Connection(str(self._path))
+        con.enableloadextension(True)
+        con.loadextension(sqlite_vec.loadable_path())
+        con.enableloadextension(False)
+        con.setbusytimeout(30_000)
+        return con
+
+    def open_reader(self) -> "SQLiteAdapter":
+        reader = copy.copy(self)
+        reader._con = self._connect()
+        return reader
+
+    def close_reader(self, reader: Adapter) -> None:
+        if reader is not self:
+            reader._con.close()
 
     def ingest(self, wl: Workload) -> IngestStats:
         t0 = time.perf_counter()
