@@ -8,6 +8,12 @@ them with the canonical RRF (see hybrid_recall.fusion):
   3. graph   : k-hop BFS proximity from the query's seed entity, chunks ranked by the
                minimum hop distance of any linking entity (ties broken by chunk id)
 
+BM25 ties are common on this corpus (documents have equal length and terms rarely repeat),
+and an engine may return any of the documents tied at a cut-off. The oracle breaks ties by
+document index, which is only one valid order, so scoring is done against the exact
+ranking with ties broken the engine's own way (see `tie_consistent_ranking`): an engine
+loses recall only for returning a lower-scored document in place of a higher-scored one.
+
 Each component is truncated to `pool_n` candidates *before* fusion — the same candidate
 depth engines are asked to fetch — so recall@k is achievable and fair. The fused top-k is
 the ground-truth answer set; recall@k = |engine_topk ∩ truth| / k.
@@ -20,6 +26,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict, deque
+from collections.abc import Callable, Sequence
 
 import numpy as np
 
@@ -63,6 +70,67 @@ class _BM25Index:
         return [doc for doc, _ in ranked[:pool_n]]
 
 
+class ExactBM25Scorer:
+    """Exact oracle BM25 score of one (query, chunk) pair, computed on demand.
+
+    The run step needs scores only for the documents an engine returned, so it rebuilds
+    them from the per-query IDF table and the average document length that `gen` stored,
+    instead of rebuilding the whole inverted index.
+    """
+
+    def __init__(self, wl: Workload, idf: dict[str, dict[str, float]], avgdl: float):
+        wl.ensure_index()
+        self._chunks = wl._chunk_by_id
+        self._idf = idf
+        self._avgdl = avgdl or 1.0
+        self._cache: dict[tuple[str, str], float] = {}
+
+    def score(self, qid: str, cid: str) -> float:
+        key = (qid, cid)
+        hit = self._cache.get(key)
+        if hit is not None:
+            return hit
+        chunk = self._chunks.get(cid)
+        total = 0.0
+        if chunk is not None:
+            toks = chunk.text.split()
+            norm = BM25_K1 * (1.0 - BM25_B + BM25_B * len(toks) / self._avgdl)
+            parts = []
+            for term, idf in sorted(self._idf.get(qid, {}).items()):
+                tf = toks.count(term)
+                if tf:
+                    parts.append(idf * (tf * (BM25_K1 + 1.0)) / (tf + norm))
+            total = math.fsum(parts)
+        # Rounded so that equal scores compare equal whatever the summation order.
+        total = round(total, 9)
+        self._cache[key] = total
+        return total
+
+
+def tie_consistent_ranking(
+    exact: Sequence[str],
+    engine: Sequence[str],
+    score: Callable[[str], float],
+    pool_n: int,
+) -> list[str]:
+    """The exact top-`pool_n` ranking, with ties broken the way `engine` broke them.
+
+    `exact` is the oracle's ranking (ties by document index) and `engine` the ranking an
+    engine returned. Documents are ordered by exact score; among documents with the same
+    score, the ones the engine returned come first, in the engine's order. If the engine
+    is exact up to tie order the result equals its ranking; a lower-scored document it
+    returned in place of a higher-scored one still falls outside the result.
+    """
+    pos_engine = {doc: i for i, doc in enumerate(engine)}
+    pos_exact = {doc: i for i, doc in enumerate(exact)}
+    far = len(pos_engine) + len(pos_exact)
+    candidates = list(dict.fromkeys([*exact, *engine]))
+    candidates.sort(
+        key=lambda d: (-score(d), pos_engine.get(d, far), pos_exact.get(d, far), d)
+    )
+    return candidates[:pool_n]
+
+
 def exact_vector_topn(query_vec: np.ndarray, chunk_emb: np.ndarray, pool_n: int) -> list[int]:
     """Exact cosine top-n. Embeddings are L2-normalized so dot == cosine."""
     sims = chunk_emb @ query_vec
@@ -102,8 +170,11 @@ def graph_proximity_topn(
     return [cid for cid, _ in ranked[:pool_n]]
 
 
-def compute_component_truth(wl: Workload) -> dict[str, dict[str, list[str]]]:
+def compute_component_truth(wl: Workload) -> dict:
     """signal -> query id -> the exact top-`pool_n` chunk ids for that signal alone.
+
+    Also carries what `ExactBM25Scorer` needs to score a document the oracle did not
+    list: `fts_idf` (query id -> term -> IDF) and `fts_avgdl`.
 
     These are the three rankings the fused truth is built from. Scoring an engine's
     per-signal ranking against them shows which signal loses recall, which the fused
@@ -114,18 +185,20 @@ def compute_component_truth(wl: Workload) -> dict[str, dict[str, list[str]]]:
     m = wl.meta
     bm25 = _BM25Index([c.text for c in wl.chunks])
     chunk_id_by_idx = [c.id for c in wl.chunks]
-    truth: dict[str, dict[str, list[str]]] = {"vector": {}, "fts": {}, "graph": {}}
+    truth: dict = {"vector": {}, "fts": {}, "graph": {}, "fts_idf": {}, "fts_avgdl": bm25.avgdl}
     for q in wl.queries:
         qv = wl.query_emb[q.vec_idx]
         truth["vector"][q.id] = [
             chunk_id_by_idx[i] for i in exact_vector_topn(qv, wl.chunk_emb, m.pool_n)
         ]
-        truth["fts"][q.id] = [chunk_id_by_idx[i] for i in bm25.top(q.text.split(), m.pool_n)]
+        terms = q.text.split()
+        truth["fts"][q.id] = [chunk_id_by_idx[i] for i in bm25.top(terms, m.pool_n)]
+        truth["fts_idf"][q.id] = {t: bm25.idf[t] for t in set(terms) if t in bm25.idf}
         truth["graph"][q.id] = graph_proximity_topn(wl, q.seed_entity, m.graph_hops, m.pool_n)
     return truth
 
 
-def fuse_component_truth(wl: Workload, components: dict[str, dict[str, list[str]]]) -> dict[str, list[str]]:
+def fuse_component_truth(wl: Workload, components: dict) -> dict[str, list[str]]:
     """query id -> ordered top-k chunk ids (the exact fused answer)."""
     m = wl.meta
     return {

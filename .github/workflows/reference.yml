@@ -27,8 +27,8 @@ on:
         description: "mnestic storage backend (sqlite | rocksdb)"
         default: "sqlite"
       mnestic_ef_construction:
-        description: "mnestic HNSW build width (DuckDB VSS defaults to 128)"
-        default: "64"
+        description: "mnestic HNSW build width (128 matches DuckDB's VSS default; results before 2026-12 used 64)"
+        default: "128"
       mnestic_wheel_run:
         description: "optional: run id of a shuruheel/mnestic python-publish run; installs its linux x86_64 wheel instead of the PyPI release"
         default: ""

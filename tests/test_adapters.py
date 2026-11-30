@@ -58,6 +58,9 @@ def test_adapter_runs(engine, workload_and_gt):
     if not caps.graph:
         # missing the graph signal must cost recall vs the 3-signal oracle
         assert res.recall_at_k < 0.8
+    # tie-consistent scoring never lowers recall against the oracle's fixed tie order
+    assert res.recall_tie_consistent == caps.fts
+    assert res.recall_at_k >= res.recall_at_k_strict - 1e-9
     # per-signal recall is recorded for exactly the signals the engine serves
     served = {s for s, on in (("vector", caps.vector), ("fts", caps.fts), ("graph", caps.graph)) if on}
     assert set(res.leg_recall) == served

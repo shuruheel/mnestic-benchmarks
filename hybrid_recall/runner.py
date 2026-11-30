@@ -16,7 +16,9 @@ import numpy as np
 
 from .adapters import load_adapter
 from .adapters.base import Adapter, QuerySpec
+from .fusion import rrf_fuse
 from .metrics import PeakRSS, percentiles, recall_at_k, time_call
+from .workload.groundtruth import ExactBM25Scorer, tie_consistent_ranking
 from .workload.schema import FILTER_KIND, Workload, chunk_kind
 
 WARMUP = 50            # warm disk-resident caches (e.g. mnestic's HNSW) before timing
@@ -35,6 +37,10 @@ class EngineResult:
     # quality
     recall_at_k: float = 0.0
     recall_k: int = 0
+    # the same recall against the oracle's own tie order (the only figure before
+    # tie-consistent scoring); equal to recall_at_k when recall_tie_consistent is False
+    recall_at_k_strict: float = 0.0
+    recall_tie_consistent: bool = False
     # ingest / build
     ingest_rows: int = 0
     ingest_seconds: float = 0.0
@@ -186,7 +192,7 @@ def run_engine(
     workdir: Path,
     concurrency: int = DEFAULT_CONCURRENCY,
     max_queries: int | None = None,
-    component_truth: dict[str, dict[str, list[str]]] | None = None,
+    component_truth: dict | None = None,
 ) -> EngineResult:
     m = wl.meta
     cls = load_adapter(name)
@@ -240,6 +246,15 @@ def run_engine(
         round_trips: list[int] = []
         legs: dict[str, list[float]] = {}
         leg_hits: dict[str, dict[str, list[float]]] = {}
+        recalls_strict: list[float] = []
+        # BM25 ties: score each engine against the exact ranking with ties broken its own
+        # way, so only a lower-scored document returned for a higher-scored one costs
+        # recall. Needs the IDF table `gen` stores; older workloads fall back to the
+        # oracle's tie order.
+        scorer = None
+        if component_truth and component_truth.get("fts_idf"):
+            scorer = ExactBM25Scorer(wl, component_truth["fts_idf"], component_truth.get("fts_avgdl", 0.0))
+        fused_truth: dict[str, list[str]] = {}
         with PeakRSS() as rss:
             for qid, s in zip(qids, specs):
                 out, dt = time_call(adapter.query, s)
@@ -247,15 +262,36 @@ def run_engine(
                 round_trips.append(out.round_trips)
                 for leg, ms in out.leg_ms.items():
                     legs.setdefault(leg, []).append(ms)
-                recalls.append(recall_at_k(out.ids, ground_truth[qid], m.k))
-                if component_truth:
-                    for sig, ranking in out.components.items():
-                        exact = component_truth.get(sig, {}).get(qid)
-                        if exact is None:
-                            continue
-                        hits = leg_hits.setdefault(sig, {"at_k": [], "at_pool": []})
-                        hits["at_k"].append(recall_at_k(ranking, exact, m.k))
-                        hits["at_pool"].append(recall_at_k(ranking, exact, m.pool_n))
+                exact_legs = {
+                    sig: component_truth[sig][qid]
+                    for sig in ("vector", "fts", "graph")
+                    if component_truth and qid in component_truth.get(sig, {})
+                }
+                truth = ground_truth[qid]
+                if scorer and "fts" in out.components and len(exact_legs) == 3:
+                    exact_legs["fts"] = tie_consistent_ranking(
+                        exact_legs["fts"],
+                        out.components["fts"],
+                        lambda cid, _q=qid: scorer.score(_q, cid),
+                        m.pool_n,
+                    )
+                    truth = rrf_fuse(
+                        [exact_legs["vector"], exact_legs["fts"], exact_legs["graph"]],
+                        k=m.k,
+                        rrf_k=m.rrf_k,
+                    )
+                    fused_truth[qid] = truth
+                recalls.append(recall_at_k(out.ids, truth, m.k))
+                recalls_strict.append(recall_at_k(out.ids, ground_truth[qid], m.k))
+                for sig, ranking in out.components.items():
+                    exact = exact_legs.get(sig)
+                    if exact is None:
+                        continue
+                    hits = leg_hits.setdefault(sig, {"at_k": [], "at_pool": []})
+                    hits["at_k"].append(recall_at_k(ranking, exact, m.k))
+                    hits["at_pool"].append(recall_at_k(ranking, exact, m.pool_n))
+        res.recall_at_k_strict = statistics.mean(recalls_strict) if recalls_strict else 0.0
+        res.recall_tie_consistent = bool(fused_truth)
         res.leg_recall = {
             sig: {name: statistics.mean(v) for name, v in hits.items() if v}
             for sig, hits in leg_hits.items()
@@ -290,7 +326,9 @@ def run_engine(
             for qid, s in zip(qids[:SAMPLE], specs[:SAMPLE]):
                 out, dt = time_call(adapter.native_hybrid, s)
                 nat_latencies.append(dt * 1000.0)
-                nat_recalls.append(recall_at_k(out, ground_truth[qid], m.k))
+                # the native call's full-text order is not visible; the decomposed query's
+                # tie order for the same query is the engine's own, so reuse its truth
+                nat_recalls.append(recall_at_k(out, fused_truth.get(qid, ground_truth[qid]), m.k))
             res.native_fusion_latency_ms = percentiles(nat_latencies)
             res.native_fusion_recall = statistics.mean(nat_recalls) if nat_recalls else None
 
@@ -320,7 +358,7 @@ def run_suite(
     workdir: Path,
     concurrency: int = DEFAULT_CONCURRENCY,
     max_queries: int | None = None,
-    component_truth: dict[str, dict[str, list[str]]] | None = None,
+    component_truth: dict | None = None,
 ) -> dict:
     results = []
     for name in engines:
