@@ -28,6 +28,7 @@ _BATCH = 5000
 
 class SQLiteAdapter(Adapter):
     name = "sqlite"
+    index_params = {"vector": "exact scan (no ANN index)"}
     thread_safe = False  # one sqlite3 connection, single-threaded
     capabilities = Capabilities(
         vector=True,

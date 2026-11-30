@@ -11,7 +11,7 @@ import pytest
 from hybrid_recall.adapters import EMBEDDED, load_adapter
 from hybrid_recall.runner import run_engine
 from hybrid_recall.workload import generate as g
-from hybrid_recall.workload.groundtruth import compute_ground_truth
+from hybrid_recall.workload.groundtruth import compute_component_truth, fuse_component_truth
 
 TINY = dict(
     entities=300, edges=1500, chunks=1200, dim=48, queries=60, graph_hops=2, k=10, clusters=12
@@ -35,7 +35,8 @@ def _have(mod: str) -> bool:
 @pytest.fixture(scope="module")
 def workload_and_gt():
     wl = g.generate("tiny", seed=7, **TINY)
-    return wl, compute_ground_truth(wl)
+    components = compute_component_truth(wl)
+    return wl, fuse_component_truth(wl, components), components
 
 
 @pytest.mark.parametrize("engine", EMBEDDED)
@@ -43,9 +44,9 @@ def test_adapter_runs(engine, workload_and_gt):
     mod = _IMPORT[engine]
     if not _have(mod):
         pytest.skip(f"{engine}: {mod} not installed")
-    wl, gt = workload_and_gt
+    wl, gt, components = workload_and_gt
     with tempfile.TemporaryDirectory() as d:
-        res = run_engine(engine, wl, gt, Path(d), concurrency=2)
+        res = run_engine(engine, wl, gt, Path(d), concurrency=2, component_truth=components)
     if engine == "kuzu" and not res.ok:
         pytest.skip(f"kuzu unavailable (expected — archived): {res.error[:80]}")
     assert res.ok, f"{engine} failed: {res.error}"
@@ -57,3 +58,12 @@ def test_adapter_runs(engine, workload_and_gt):
     if not caps.graph:
         # missing the graph signal must cost recall vs the 3-signal oracle
         assert res.recall_at_k < 0.8
+    # per-signal recall is recorded for exactly the signals the engine serves
+    served = {s for s, on in (("vector", caps.vector), ("fts", caps.fts), ("graph", caps.graph)) if on}
+    assert set(res.leg_recall) == served
+    for sig in served:
+        assert 0.0 <= res.leg_recall[sig]["at_k"] <= 1.0
+        assert 0.0 <= res.leg_recall[sig]["at_pool"] <= 1.0
+    if caps.graph:
+        # graph proximity is exact in every engine that has it: same BFS, same tie order
+        assert res.leg_recall["graph"]["at_pool"] > 0.99

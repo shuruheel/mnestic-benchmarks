@@ -26,6 +26,9 @@ on:
       backend:
         description: "mnestic storage backend (sqlite | rocksdb)"
         default: "sqlite"
+      mnestic_ef_construction:
+        description: "mnestic HNSW build width (DuckDB VSS defaults to 128)"
+        default: "64"
       mnestic_wheel_run:
         description: "optional: run id of a shuruheel/mnestic python-publish run; installs its linux x86_64 wheel instead of the PyPI release"
         default: ""
@@ -75,6 +78,7 @@ jobs:
       - name: Run
         env:
           MNESTIC_BACKEND: ${{ inputs.backend }}
+          MNESTIC_EF_CONSTRUCTION: ${{ inputs.mnestic_ef_construction }}
         run: hybrid-recall run --scale "${{ inputs.scale }}" --engines "${{ inputs.engines }}" --report --plots
 
       # RocksDB writes its own LOG beside the data: cache geometry at open,
@@ -99,7 +103,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reference-${{ inputs.scale }}-mnestic-${{ inputs.mnestic_wheel_run && format('run{0}', inputs.mnestic_wheel_run) || inputs.mnestic_version }}-${{ inputs.backend }}
+          name: reference-${{ inputs.scale }}-mnestic-${{ inputs.mnestic_wheel_run && format('run{0}', inputs.mnestic_wheel_run) || inputs.mnestic_version }}-${{ inputs.backend }}-efc${{ inputs.mnestic_ef_construction }}-${{ github.run_id }}
           path: |
             runner.txt
             results/*.json

@@ -33,6 +33,7 @@ def _mnestic_version(module) -> str:
 
 class MnesticAdapter(Adapter):
     name = "mnestic"
+    _ef_construction = 64  # overridden in setup() from MNESTIC_EF_CONSTRUCTION
     thread_safe = True  # CozoDbPy releases the GIL on run_script
     capabilities = Capabilities(
         vector=True,
@@ -65,6 +66,14 @@ class MnesticAdapter(Adapter):
         else:
             path = str(workdir / "store.db")
         self._backend = backend
+        # HNSW build width. 64 is this benchmark's long-standing setting; DuckDB's VSS
+        # index defaults to 128, so MNESTIC_EF_CONSTRUCTION lets a run match it.
+        self._ef_construction = int(os.environ.get("MNESTIC_EF_CONSTRUCTION", "64"))
+        self.index_params = {
+            "m": 16,
+            "ef_construction": self._ef_construction,
+            "ef_search": "max(64, pool_n)",
+        }
         self._db = mnestic.CozoDbPy(backend, path, "{}")
         try:
             base = _mnestic_version(mnestic)
@@ -114,7 +123,7 @@ class MnesticAdapter(Adapter):
         t0 = time.perf_counter()
         self._run(
             f"::hnsw create chunk:vec {{ dim: {self.dim}, m: 16, dtype: F32, "
-            f"fields: [emb], distance: Cosine, ef_construction: 64 }}"
+            f"fields: [emb], distance: Cosine, ef_construction: {self._ef_construction} }}"
         )
         # Lowercase only (no stemming/stopwords): the corpus is a synthetic vocabulary, so
         # we keep tokenization aligned with the oracle's plain whitespace tokenization.
@@ -156,7 +165,8 @@ class MnesticAdapter(Adapter):
     def prepare_filtered(self, kind: str) -> None:
         self._run(
             f"::hnsw create chunk:vec_{kind} {{ dim: {self.dim}, m: 16, dtype: F32, "
-            f"fields: [emb], distance: Cosine, ef_construction: 64, filter: kind == '{kind}' }}"
+            f"fields: [emb], distance: Cosine, ef_construction: {self._ef_construction}, "
+            f"filter: kind == '{kind}' }}"
         )
 
     def search_vector_filtered(self, spec: QuerySpec, kind: str, strategy: str) -> list[str]:

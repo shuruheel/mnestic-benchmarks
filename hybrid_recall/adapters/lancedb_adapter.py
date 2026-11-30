@@ -25,6 +25,7 @@ _BATCH = 10000
 
 class LanceDBAdapter(Adapter):
     name = "lancedb"
+    index_params = {"vector": "create_index defaults (IVF-PQ), default nprobes, no refine"}
     thread_safe = False
     capabilities = Capabilities(
         vector=True,

@@ -52,6 +52,11 @@ class EngineResult:
     avg_round_trips: float = 0.0
     # where the fused query's time goes: p50/p95 per signal and for fusion
     leg_latency_ms: dict = field(default_factory=dict)
+    # recall of each signal's own ranking against the exact ranking for that signal:
+    # signal -> {"at_k": top-k overlap, "at_pool": overlap over the whole candidate pool}
+    leg_recall: dict = field(default_factory=dict)
+    # index parameters the adapter used, where it declares them (for like-for-like checks)
+    index_params: dict = field(default_factory=dict)
     n_queries: int = 0
     # native single-call fusion highlight, if the engine offers one
     native_fusion_latency_ms: dict = field(default_factory=dict)
@@ -181,6 +186,7 @@ def run_engine(
     workdir: Path,
     concurrency: int = DEFAULT_CONCURRENCY,
     max_queries: int | None = None,
+    component_truth: dict[str, dict[str, list[str]]] | None = None,
 ) -> EngineResult:
     m = wl.meta
     cls = load_adapter(name)
@@ -202,6 +208,7 @@ def run_engine(
         adapter.setup(m, edir)
         res.version = adapter.version
         res.capabilities = asdict(adapter.capabilities)
+        res.index_params = dict(getattr(adapter, "index_params", {}) or {})
 
         ing, _ = time_call(adapter.ingest, wl)
         res.ingest_rows = ing.rows
@@ -232,6 +239,7 @@ def run_engine(
         recalls: list[float] = []
         round_trips: list[int] = []
         legs: dict[str, list[float]] = {}
+        leg_hits: dict[str, dict[str, list[float]]] = {}
         with PeakRSS() as rss:
             for qid, s in zip(qids, specs):
                 out, dt = time_call(adapter.query, s)
@@ -240,6 +248,18 @@ def run_engine(
                 for leg, ms in out.leg_ms.items():
                     legs.setdefault(leg, []).append(ms)
                 recalls.append(recall_at_k(out.ids, ground_truth[qid], m.k))
+                if component_truth:
+                    for sig, ranking in out.components.items():
+                        exact = component_truth.get(sig, {}).get(qid)
+                        if exact is None:
+                            continue
+                        hits = leg_hits.setdefault(sig, {"at_k": [], "at_pool": []})
+                        hits["at_k"].append(recall_at_k(ranking, exact, m.k))
+                        hits["at_pool"].append(recall_at_k(ranking, exact, m.pool_n))
+        res.leg_recall = {
+            sig: {name: statistics.mean(v) for name, v in hits.items() if v}
+            for sig, hits in leg_hits.items()
+        }
         res.query_peak_rss_mb = rss.peak_mb
         res.recall_at_k = statistics.mean(recalls) if recalls else 0.0
         res.latency_ms = percentiles(latencies)
@@ -300,11 +320,12 @@ def run_suite(
     workdir: Path,
     concurrency: int = DEFAULT_CONCURRENCY,
     max_queries: int | None = None,
+    component_truth: dict[str, dict[str, list[str]]] | None = None,
 ) -> dict:
     results = []
     for name in engines:
         print(f"  [{name}] running ...", flush=True)
-        r = run_engine(name, wl, ground_truth, workdir, concurrency, max_queries)
+        r = run_engine(name, wl, ground_truth, workdir, concurrency, max_queries, component_truth)
         status = "ok" if r.ok else f"FAILED ({r.error})"
         extra = f"recall@{r.recall_k}={r.recall_at_k:.3f} p50={r.latency_ms.get('p50', 0):.2f}ms" if r.ok else ""
         print(f"  [{name}] {status} {extra}", flush=True)

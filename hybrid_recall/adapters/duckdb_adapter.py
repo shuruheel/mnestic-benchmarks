@@ -23,6 +23,9 @@ _BATCH = 5000
 
 class DuckDBAdapter(Adapter):
     name = "duckdb"
+    # The index is created with `metric` only, so these are the VSS extension's
+    # documented defaults (duckdb.org core_extensions/vss), not values set here.
+    index_params = {"m": 16, "m0": 32, "ef_construction": 128, "ef_search": 64, "source": "VSS defaults"}
     thread_safe = False  # use one connection; duckdb needs a cursor per thread
     capabilities = Capabilities(
         vector=True,
