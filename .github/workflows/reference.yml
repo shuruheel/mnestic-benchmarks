@@ -2,7 +2,9 @@ name: reference-run
 
 # Publishable numbers come from here, not from a maintainer's laptop: a
 # 2026-10-30 rerun on a busy 8 GB laptop moved every engine by up to ±40%
-# between identical runs. This runs one pinned mnestic release with the other
+# between identical runs. This runs one pinned mnestic release (or, with
+# `mnestic_wheel_run`, an unreleased wheel built by a build-only run of
+# shuruheel/mnestic's python-publish workflow) with the other
 # embedded engines on a GitHub-hosted runner, back to back in one job, and
 # uploads the results and the rendered report. Nothing is committed: a
 # maintainer reviews the artifact and commits results/ + docs/RESULTS.md.
@@ -24,6 +26,9 @@ on:
       backend:
         description: "mnestic storage backend (sqlite | rocksdb)"
         default: "sqlite"
+      mnestic_wheel_run:
+        description: "optional: run id of a shuruheel/mnestic python-publish run; installs its linux x86_64 wheel instead of the PyPI release"
+        default: ""
 
 jobs:
   reference:
@@ -37,16 +42,32 @@ jobs:
           python-version: "3.11"
 
       - name: Install engines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MNESTIC_VERSION: ${{ inputs.mnestic_version }}
+          WHEEL_RUN: ${{ inputs.mnestic_wheel_run }}
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[sqlite,duckdb,lancedb,plots,dev]"
-          pip install "mnestic==${{ inputs.mnestic_version }}"
+          if [ -n "$WHEEL_RUN" ]; then
+            # An unreleased engine build. The wheel carries the version of the
+            # last release, so the commit is recorded in runner.txt below.
+            gh run download "$WHEEL_RUN" -R shuruheel/mnestic \
+              -n mnestic-wheels-ubuntu-latest-x86_64 -D candidate-wheels
+            pip install --no-index --find-links candidate-wheels mnestic
+            sha=$(gh api "repos/shuruheel/mnestic/actions/runs/$WHEEL_RUN" -q .head_sha)
+            echo "mnestic wheel: shuruheel/mnestic@$sha (python-publish run $WHEEL_RUN)" | tee wheel.txt
+          else
+            pip install "mnestic==$MNESTIC_VERSION"
+            echo "mnestic wheel: PyPI $MNESTIC_VERSION" | tee wheel.txt
+          fi
 
       - name: Record the machine
         run: |
           lscpu | grep -E "Model name|^CPU\(s\)" | tee runner.txt
           free -g | tee -a runner.txt
           pip list 2>/dev/null | grep -iE "^(mnestic|duckdb|lancedb|sqlite-vec) " | tee -a runner.txt
+          cat wheel.txt >> runner.txt
 
       - name: Generate workload
         run: hybrid-recall gen --scale "${{ inputs.scale }}"
@@ -56,12 +77,32 @@ jobs:
           MNESTIC_BACKEND: ${{ inputs.backend }}
         run: hybrid-recall run --scale "${{ inputs.scale }}" --engines "${{ inputs.engines }}" --report --plots
 
+      # RocksDB writes its own LOG beside the data: cache geometry at open,
+      # periodic compaction and stall statistics, and the final file layout.
+      # It is the cheapest way to tell cache misses from write stalls when a
+      # scale behaves unexpectedly. `.bench_work` is hidden, so copy it out.
+      - name: Collect mnestic store diagnostics
+        if: always()
+        env:
+          SCALE: ${{ inputs.scale }}
+        run: |
+          mkdir -p diagnostics
+          store=".bench_work/$SCALE/mnestic"
+          if [ -d "$store" ]; then
+            find "$store" -type f -printf '%s %P\n' | sort -k2 > diagnostics/store-files.txt
+            out="$PWD/diagnostics"
+            (cd "$store" && find . -type f \( -name 'LOG' -o -name 'LOG.old.*' -o -name 'OPTIONS-*' \) \
+              -exec cp --parents {} "$out/" \;)
+          fi
+
       - name: Upload results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reference-${{ inputs.scale }}-mnestic-${{ inputs.mnestic_version }}-${{ inputs.backend }}
+          name: reference-${{ inputs.scale }}-mnestic-${{ inputs.mnestic_wheel_run && format('run{0}', inputs.mnestic_wheel_run) || inputs.mnestic_version }}-${{ inputs.backend }}
           path: |
             runner.txt
             results/*.json
             docs/RESULTS.md
             docs/assets/*.png
+            diagnostics/
