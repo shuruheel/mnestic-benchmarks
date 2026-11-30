@@ -94,6 +94,20 @@ class MnesticAdapter(Adapter):
             + (": fsync on commit" if durable else ": WAL written, no fsync")
         )
         self.durability_survives = "power loss" if durable else "process crash"
+        # Persisted BM25 corpus totals (opt-in; RocksDB only). Without them a full-text
+        # search that overlaps a write rescans every posting to recompute the totals, so
+        # its cost under concurrent writes grows with the corpus. MindGraph turns them on
+        # in production. The binding exposes them from 0.21; older wheels run without.
+        self._fts_persisted = "not available in this build"
+        if os.environ.get("MNESTIC_FTS_PERSISTED", "1") != "0" and hasattr(
+            self._db, "enable_persisted_fts_stats"
+        ):
+            self._fts_persisted = self._db.enable_persisted_fts_stats()
+        elif os.environ.get("MNESTIC_FTS_PERSISTED", "1") == "0":
+            self._fts_persisted = "off"
+        self.index_params["fts_persisted_totals"] = (
+            "on" if self._fts_persisted in ("reset", "trusted") else self._fts_persisted
+        )
         try:
             base = _mnestic_version(mnestic)
         except Exception:  # noqa: BLE001
@@ -147,6 +161,8 @@ class MnesticAdapter(Adapter):
         # Lowercase only (no stemming/stopwords): the corpus is a synthetic vocabulary, so
         # we keep tokenization aligned with the oracle's plain whitespace tokenization.
         self._run("::fts create chunk:fts { extractor: text, tokenizer: Simple, filters: [Lowercase] }")
+        if self._fts_persisted in ("reset", "trusted"):
+            self._db.seed_fts_stats()
         # Reverse-lookup indexes, the counterparts of the sqlite/duckdb adapters' b-tree
         # indexes on edges(dst) and mentions(eid). Without them the undirected graph leg's
         # reverse hop and the entity->chunk join scan the whole relation per lookup
