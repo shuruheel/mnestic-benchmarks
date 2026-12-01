@@ -75,6 +75,14 @@ Results before December 2026 built mnestic at 64, which lowered its vector recal
 `medium` scale; `MNESTIC_EF_CONSTRUCTION=64` reproduces them. Each adapter's parameters
 are printed in the report's per-signal table.
 
+**Full-text corpus totals.** BM25 needs the corpus's document count and average length.
+Without persisted totals, mnestic recomputes them by scanning every posting whenever a
+search overlaps a write to the same index, so its full-text latency under concurrent
+writes grows with the corpus. MindGraph turns persisted totals on in production, and the
+adapter does the same when the installed wheel offers `enable_persisted_fts_stats()`
+(the per-signal table shows `fts_persisted_totals`). `MNESTIC_FTS_PERSISTED=0` runs
+without them.
+
 ## Fair fusion
 
 Every engine that fuses in application code uses the **identical** `rrf_fuse()` function, so
