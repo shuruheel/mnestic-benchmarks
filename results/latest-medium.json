@@ -1,0 +1,696 @@
+{
+  "meta": {
+    "name": "medium",
+    "seed": 1234,
+    "dim": 384,
+    "k": 10,
+    "pool_n": 100,
+    "graph_hops": 2,
+    "rrf_k": 60.0,
+    "clusters": 256,
+    "n_entities": 100000,
+    "n_edges": 500000,
+    "n_chunks": 400000,
+    "n_queries": 1000,
+    "n_incremental": 500,
+    "real_embeddings": false
+  },
+  "durability": "power",
+  "environment": {
+    "python": "3.11.18",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "processor": "x86_64"
+  },
+  "generated_at": "2026-12-18T16:06:06Z",
+  "results": [
+    {
+      "engine": "mnestic",
+      "version": "0.21.0(rocksdb)",
+      "scale": "medium",
+      "capabilities": {
+        "vector": true,
+        "fts": true,
+        "graph": true,
+        "native_fusion": true,
+        "fusion_locus": "native",
+        "engines_needed": 1,
+        "embedded": true,
+        "transactional": true,
+        "time_travel": true,
+        "incremental_index": true,
+        "notes": "Single embedded engine for vector + full-text + Datalog graph; hybrid_search() fuses vector+FTS in one call; time-travel via Validity."
+      },
+      "ok": true,
+      "error": "",
+      "recall_at_k": 0.9728,
+      "recall_k": 10,
+      "recall_at_k_strict": 0.9473,
+      "recall_tie_consistent": true,
+      "ingest_rows": 1698898,
+      "ingest_seconds": 52.39468364300001,
+      "ingest_rows_per_sec": 32425.007307530042,
+      "build_seconds": 156.58718660300002,
+      "disk_mb": 1004.3282012939453,
+      "build_peak_rss_mb": 6576.2890625,
+      "latency_ms": {
+        "p50": 38.76821850002443,
+        "p95": 47.11883514997907,
+        "p99": 53.964039149975626
+      },
+      "mean_latency_ms": 39.58625075799773,
+      "qps_serial": 25.261296052341304,
+      "qps_concurrent": 58.21668130563361,
+      "concurrency": 8,
+      "query_peak_rss_mb": 6021.01953125,
+      "avg_round_trips": 3,
+      "leg_latency_ms": {
+        "vector": {
+          "p50": 16.76787899998544,
+          "p95": 24.970776199944567,
+          "p99": 32.31339278995847
+        },
+        "fts": {
+          "p50": 17.462271999988843,
+          "p95": 18.50206289993821,
+          "p99": 20.391563110042622
+        },
+        "graph": {
+          "p50": 3.8113800000019182,
+          "p95": 5.722292500081493,
+          "p99": 6.453984400038734
+        },
+        "fusion": {
+          "p50": 0.11202100000673454,
+          "p95": 0.13620979993902438,
+          "p99": 0.1453988600849243
+        }
+      },
+      "leg_recall": {
+        "vector": {
+          "at_k": 0.9634,
+          "at_pool": 0.94974
+        },
+        "fts": {
+          "at_k": 1.0,
+          "at_pool": 1.0
+        },
+        "graph": {
+          "at_k": 1.0,
+          "at_pool": 1.0
+        }
+      },
+      "index_params": {
+        "m": 16,
+        "ef_construction": 128,
+        "ef_search": "max(64, pool_n)",
+        "fts_persisted_totals": "on"
+      },
+      "n_queries": 1000,
+      "native_fusion_latency_ms": {
+        "p50": 22.885057499991035,
+        "p95": 29.58281260001741,
+        "p99": 35.3792243200155
+      },
+      "native_fusion_recall": 0.9633333333333334,
+      "native_fusion_signals": 3,
+      "n_incremental": 500,
+      "incremental_upsert_ms": {
+        "p50": 20.22873000009895,
+        "p95": 33.590939400062325,
+        "p99": 41.9130333800308
+      },
+      "freshness_vector": 0.998,
+      "freshness_fts": 1.0,
+      "freshness_graph": 1.0,
+      "freshness_fused": 1.0,
+      "filtered_kind_rows": 8025,
+      "filtered_prepare_seconds": 4.741969193999921,
+      "filtered": {
+        "post_filter": {
+          "recall": 0.1995,
+          "latency_ms": {
+            "p50": 16.50383150001744,
+            "p95": 23.31350929998166,
+            "p99": 32.885716449966345
+          }
+        },
+        "search_filter_ef100": {
+          "recall": 0.1995,
+          "latency_ms": {
+            "p50": 288.50539600006186,
+            "p95": 294.40386205004074,
+            "p99": 300.5115794999904
+          }
+        },
+        "search_filter_ef400": {
+          "recall": 0.7535000000000001,
+          "latency_ms": {
+            "p50": 300.04680899997993,
+            "p95": 309.0572603499652,
+            "p99": 316.0105006199967
+          }
+        },
+        "search_filter_ef1600": {
+          "recall": 0.9965,
+          "latency_ms": {
+            "p50": 77.08183950001057,
+            "p95": 92.59682505000342,
+            "p99": 105.68095419997799
+          }
+        },
+        "partial_index": {
+          "recall": 1.0,
+          "latency_ms": {
+            "p50": 4.584630999943329,
+            "p95": 5.199649249999538,
+            "p99": 5.39758561999065
+          }
+        },
+        "exact_scan": {
+          "recall": 1.0,
+          "latency_ms": {
+            "p50": 72.24801299997807,
+            "p95": 74.92100959999561,
+            "p99": 76.14792398004737
+          }
+        }
+      },
+      "durability": {
+        "requested": "power",
+        "setting": "set_durable_writes(True) on rocksdb: fsync on commit",
+        "survives": "power loss"
+      },
+      "mixed": {
+        "offered_writes_per_s": 20.0,
+        "seconds_offered": 30.0,
+        "writes": 600,
+        "achieved_writes_per_s": 20.0157654189666,
+        "write_ms": {
+          "p50": 22.054030499930377,
+          "p95": 37.74215110000795,
+          "p99": 45.06430117010495
+        },
+        "queries": 714,
+        "query_ms": {
+          "p50": 40.95882949997076,
+          "p95": 51.12014285000442,
+          "p99": 57.071183960047165
+        },
+        "query_leg_ms": {
+          "vector": {
+            "p50": 17.27860950001059,
+            "p95": 25.982566350018043,
+            "p99": 32.58240785999192
+          },
+          "fts": {
+            "p50": 18.220131999953537,
+            "p95": 22.90907104996336,
+            "p99": 24.43561193996402
+          },
+          "graph": {
+            "p50": 4.778911000016706,
+            "p95": 8.118641049929922,
+            "p99": 10.061355749973018
+          },
+          "fusion": {
+            "p50": 0.1078649999612935,
+            "p95": 0.1827198500507166,
+            "p99": 0.2051659200026279
+          }
+        },
+        "probes": 60,
+        "ryw_vector": 0.9833333333333333,
+        "ryw_fts": 1.0,
+        "ryw_graph": 1.0,
+        "ryw_fused": 1.0
+      }
+    },
+    {
+      "engine": "sqlite",
+      "version": "0.1.9",
+      "scale": "medium",
+      "capabilities": {
+        "vector": true,
+        "fts": true,
+        "graph": true,
+        "native_fusion": false,
+        "fusion_locus": "app-side",
+        "engines_needed": 1,
+        "embedded": true,
+        "transactional": true,
+        "time_travel": false,
+        "incremental_index": true,
+        "notes": "sqlite-vec is a brute-force exact KNN scan (no ANN index); FTS5 for BM25; graph via recursive CTEs; fusion done in application code."
+      },
+      "ok": true,
+      "error": "",
+      "recall_at_k": 0.9995,
+      "recall_k": 10,
+      "recall_at_k_strict": 0.9995,
+      "recall_tie_consistent": true,
+      "ingest_rows": 1698898,
+      "ingest_seconds": 20.69590770500008,
+      "ingest_rows_per_sec": 82088.59568839062,
+      "build_seconds": 0.7874169709999705,
+      "disk_mb": 1414.4661178588867,
+      "build_peak_rss_mb": 5076.34375,
+      "latency_ms": {
+        "p50": 261.08431500000506,
+        "p95": 265.1670597999498,
+        "p99": 267.9774337600247
+      },
+      "mean_latency_ms": 261.43438203599953,
+      "qps_serial": 3.825051595020499,
+      "qps_concurrent": 0.0,
+      "concurrency": 0,
+      "query_peak_rss_mb": 5076.34375,
+      "avg_round_trips": 3,
+      "leg_latency_ms": {
+        "vector": {
+          "p50": 198.75914549993468,
+          "p95": 201.89126534997968,
+          "p99": 203.84468700998696
+        },
+        "fts": {
+          "p50": 59.19957749995319,
+          "p95": 59.89094140000475,
+          "p99": 62.06539817989096
+        },
+        "graph": {
+          "p50": 2.8239509999821166,
+          "p95": 4.470621849924328,
+          "p99": 5.1685319399121
+        },
+        "fusion": {
+          "p50": 0.14121250001153385,
+          "p95": 0.16982225016022312,
+          "p99": 0.18307977988570198
+        }
+      },
+      "leg_recall": {
+        "vector": {
+          "at_k": 1.0,
+          "at_pool": 1.0
+        },
+        "fts": {
+          "at_k": 1.0,
+          "at_pool": 0.99982
+        },
+        "graph": {
+          "at_k": 1.0,
+          "at_pool": 1.0
+        }
+      },
+      "index_params": {
+        "vector": "exact scan (no ANN index)"
+      },
+      "n_queries": 1000,
+      "native_fusion_latency_ms": {},
+      "native_fusion_recall": null,
+      "native_fusion_signals": 0,
+      "n_incremental": 500,
+      "incremental_upsert_ms": {
+        "p50": 0.8433569998942403,
+        "p95": 0.9874031998151622,
+        "p99": 2.449488960037342
+      },
+      "freshness_vector": 1.0,
+      "freshness_fts": 1.0,
+      "freshness_graph": 1.0,
+      "freshness_fused": 1.0,
+      "filtered_kind_rows": 8025,
+      "filtered_prepare_seconds": 0.07138729400003285,
+      "filtered": {
+        "exact_where": {
+          "recall": 1.0,
+          "latency_ms": {
+            "p50": 142.58884749995104,
+            "p95": 145.25097799989908,
+            "p99": 151.97871552993547
+          }
+        }
+      },
+      "durability": {
+        "requested": "power",
+        "setting": "journal_mode=WAL, synchronous=FULL",
+        "survives": "power loss"
+      },
+      "mixed": {
+        "offered_writes_per_s": 20.0,
+        "seconds_offered": 30.0,
+        "writes": 600,
+        "achieved_writes_per_s": 19.884949370934994,
+        "write_ms": {
+          "p50": 0.5549210000026505,
+          "p95": 0.9301361998609535,
+          "p99": 1.1223312501488178
+        },
+        "queries": 109,
+        "query_ms": {
+          "p50": 274.49625999997807,
+          "p95": 297.8139935999934,
+          "p99": 304.8701650001385
+        },
+        "query_leg_ms": {
+          "vector": {
+            "p50": 210.33267400002842,
+            "p95": 217.39278739992187,
+            "p99": 220.43332219991498
+          },
+          "fts": {
+            "p50": 60.605283000086274,
+            "p95": 80.66685659996438,
+            "p99": 87.91593883999667
+          },
+          "graph": {
+            "p50": 2.6300819999960368,
+            "p95": 3.9500435999343595,
+            "p99": 4.541582160009057
+          },
+          "fusion": {
+            "p50": 0.12500400021053792,
+            "p95": 0.14585619996978494,
+            "p99": 0.1569813198875636
+          }
+        },
+        "probes": 60,
+        "ryw_vector": 1.0,
+        "ryw_fts": 1.0,
+        "ryw_graph": 1.0,
+        "ryw_fused": 1.0
+      }
+    },
+    {
+      "engine": "duckdb",
+      "version": "2.0.1",
+      "scale": "medium",
+      "capabilities": {
+        "vector": true,
+        "fts": true,
+        "graph": true,
+        "native_fusion": false,
+        "fusion_locus": "app-side",
+        "engines_needed": 1,
+        "embedded": true,
+        "transactional": true,
+        "time_travel": false,
+        "incremental_index": false,
+        "notes": "VSS HNSW persistence is experimental (hnsw_enable_experimental_persistence); FTS index is a build-time snapshot (PRAGMA create_fts_index) \u2014 new rows are not searchable until it is rebuilt; graph via recursive CTEs; app-side fusion."
+      },
+      "ok": true,
+      "error": "",
+      "recall_at_k": 0.9656,
+      "recall_k": 10,
+      "recall_at_k_strict": 0.9353,
+      "recall_tie_consistent": true,
+      "ingest_rows": 1698898,
+      "ingest_seconds": 784.8934728739998,
+      "ingest_rows_per_sec": 2164.4950030979894,
+      "build_seconds": 59.54970666700001,
+      "disk_mb": 1309.01171875,
+      "build_peak_rss_mb": 4402.046875,
+      "latency_ms": {
+        "p50": 114.02702750001481,
+        "p95": 137.0634342998983,
+        "p99": 146.5670416403418
+      },
+      "mean_latency_ms": 114.61508817300273,
+      "qps_serial": 8.724854780817132,
+      "qps_concurrent": 0.0,
+      "concurrency": 0,
+      "query_peak_rss_mb": 3297.734375,
+      "avg_round_trips": 3,
+      "leg_latency_ms": {
+        "vector": {
+          "p50": 5.656899499854262,
+          "p95": 6.247007649972147,
+          "p99": 6.722965509957248
+        },
+        "fts": {
+          "p50": 65.25064299989936,
+          "p95": 70.38650769998185,
+          "p99": 73.24869551997836
+        },
+        "graph": {
+          "p50": 42.6088469998831,
+          "p95": 65.4052089498009,
+          "p99": 74.69470481994904
+        },
+        "fusion": {
+          "p50": 0.12255900014679355,
+          "p95": 0.15198715020687814,
+          "p99": 0.1650700397658511
+        }
+      },
+      "leg_recall": {
+        "vector": {
+          "at_k": 0.955,
+          "at_pool": 0.94231
+        },
+        "fts": {
+          "at_k": 0.9998,
+          "at_pool": 0.99956
+        },
+        "graph": {
+          "at_k": 1.0,
+          "at_pool": 1.0
+        }
+      },
+      "index_params": {
+        "m": 16,
+        "m0": 32,
+        "ef_construction": 128,
+        "ef_search": 64,
+        "source": "VSS defaults"
+      },
+      "n_queries": 1000,
+      "native_fusion_latency_ms": {},
+      "native_fusion_recall": null,
+      "native_fusion_signals": 0,
+      "n_incremental": 500,
+      "incremental_upsert_ms": {
+        "p50": 4.020229000161635,
+        "p95": 4.729581400306415,
+        "p99": 5.461634679868439
+      },
+      "freshness_vector": 0.996,
+      "freshness_fts": 0.0,
+      "freshness_graph": 1.0,
+      "freshness_fused": 0.996,
+      "filtered_kind_rows": 8025,
+      "filtered_prepare_seconds": 4.800000169780105e-06,
+      "filtered": {
+        "where": {
+          "recall": 0.997,
+          "latency_ms": {
+            "p50": 18.371744999967632,
+            "p95": 22.1220036999739,
+            "p99": 23.24199712008975
+          }
+        }
+      },
+      "durability": {
+        "requested": "power",
+        "setting": "WAL fsync on every commit (no setting to disable)",
+        "survives": "power loss"
+      },
+      "mixed": {
+        "offered_writes_per_s": 20.0,
+        "seconds_offered": 30.0,
+        "writes": 600,
+        "achieved_writes_per_s": 20.000474231244386,
+        "write_ms": {
+          "p50": 4.6893670000827115,
+          "p95": 10.174228349910663,
+          "p99": 12.119923330296842
+        },
+        "queries": 239,
+        "query_ms": {
+          "p50": 121.09677699982058,
+          "p95": 162.68160110003006,
+          "p99": 171.25430315989433
+        },
+        "query_leg_ms": {
+          "vector": {
+            "p50": 5.492160999892803,
+            "p95": 7.6966265001829015,
+            "p99": 8.492994919697596
+          },
+          "fts": {
+            "p50": 67.92769200001203,
+            "p95": 99.31081989998346,
+            "p99": 106.91245928001992
+          },
+          "graph": {
+            "p50": 44.616061999931844,
+            "p95": 71.14254580014858,
+            "p99": 79.25136677981754
+          },
+          "fusion": {
+            "p50": 0.11356999993950012,
+            "p95": 0.17122680005741128,
+            "p99": 0.22447245987677888
+          }
+        },
+        "probes": 60,
+        "ryw_vector": 1.0,
+        "ryw_fts": 0.0,
+        "ryw_graph": 1.0,
+        "ryw_fused": 1.0
+      }
+    },
+    {
+      "engine": "lancedb",
+      "version": "0.42.1",
+      "scale": "medium",
+      "capabilities": {
+        "vector": true,
+        "fts": true,
+        "graph": false,
+        "native_fusion": true,
+        "fusion_locus": "native",
+        "engines_needed": 2,
+        "embedded": true,
+        "transactional": false,
+        "time_travel": false,
+        "incremental_index": true,
+        "notes": "Native vector + full-text with a built-in RRF reranker (single-call hybrid). No graph traversal \u2014 the graph signal is unavailable. New rows are immediately searchable (vector + FTS); has version-level snapshots but not record-level time-travel."
+      },
+      "ok": true,
+      "error": "",
+      "recall_at_k": 0.3137,
+      "recall_k": 10,
+      "recall_at_k_strict": 0.3156,
+      "recall_tie_consistent": true,
+      "ingest_rows": 400000,
+      "ingest_seconds": 14.336694027000249,
+      "ingest_rows_per_sec": 27900.435012889397,
+      "build_seconds": 12.886069404999944,
+      "disk_mb": 631.267972946167,
+      "build_peak_rss_mb": 2820.0703125,
+      "latency_ms": {
+        "p50": 7.753695000019434,
+        "p95": 8.873074600001019,
+        "p99": 9.250542190002307
+      },
+      "mean_latency_ms": 7.779998531003002,
+      "qps_serial": 128.534728639734,
+      "qps_concurrent": 0.0,
+      "concurrency": 0,
+      "query_peak_rss_mb": 2835.09765625,
+      "avg_round_trips": 2,
+      "leg_latency_ms": {
+        "vector": {
+          "p50": 3.7243454999043024,
+          "p95": 4.754975599894351,
+          "p99": 4.964516250274755
+        },
+        "fts": {
+          "p50": 3.9326185001300473,
+          "p95": 4.299006000314876,
+          "p99": 4.506437879786063
+        },
+        "fusion": {
+          "p50": 0.07596949990329449,
+          "p95": 0.09808370000428113,
+          "p99": 0.10346527996716759
+        }
+      },
+      "leg_recall": {
+        "vector": {
+          "at_k": 0.0251,
+          "at_pool": 0.10934
+        },
+        "fts": {
+          "at_k": 1.0,
+          "at_pool": 0.99961
+        }
+      },
+      "index_params": {
+        "vector": "create_index defaults (IVF-PQ), default nprobes, no refine"
+      },
+      "n_queries": 1000,
+      "native_fusion_latency_ms": {
+        "p50": 3.610295000271435,
+        "p95": 4.524164299846234,
+        "p99": 5.040273760259878
+      },
+      "native_fusion_recall": 0.4246666666666667,
+      "native_fusion_signals": 2,
+      "n_incremental": 500,
+      "incremental_upsert_ms": {
+        "p50": 2.190511000208062,
+        "p95": 2.7196504000585264,
+        "p99": 6.3900202200056775
+      },
+      "freshness_vector": 1.0,
+      "freshness_fts": 1.0,
+      "freshness_graph": null,
+      "freshness_fused": 1.0,
+      "filtered_kind_rows": 8025,
+      "filtered_prepare_seconds": 2.992000190715771e-06,
+      "filtered": {
+        "prefilter": {
+          "recall": 0.376,
+          "latency_ms": {
+            "p50": 6.688663499971881,
+            "p95": 7.959444049788544,
+            "p99": 8.366277719842401
+          }
+        },
+        "postfilter": {
+          "recall": 0.006,
+          "latency_ms": {
+            "p50": 2.6226660002066637,
+            "p95": 3.29997014998753,
+            "p99": 3.5226680697905963
+          }
+        }
+      },
+      "durability": {
+        "requested": "power",
+        "setting": "engine default; fsync on local disk not documented, no setting (power tier requested)",
+        "survives": "unknown"
+      },
+      "mixed": {
+        "offered_writes_per_s": 20.0,
+        "seconds_offered": 30.0,
+        "writes": 600,
+        "achieved_writes_per_s": 19.99154279506206,
+        "write_ms": {
+          "p50": 3.8846420002300874,
+          "p95": 5.71655600017493,
+          "p99": 14.874590830268058
+        },
+        "queries": 397,
+        "query_ms": {
+          "p50": 72.15930699976525,
+          "p95": 112.99717399970177,
+          "p99": 131.8563646799521
+        },
+        "query_leg_ms": {
+          "vector": {
+            "p50": 44.504641000003176,
+            "p95": 69.92468320004262,
+            "p99": 82.36680075993719
+          },
+          "fts": {
+            "p50": 27.04809299984845,
+            "p95": 45.90204279984391,
+            "p99": 54.166925839890624
+          },
+          "fusion": {
+            "p50": 0.10852099967451068,
+            "p95": 0.15095859989742166,
+            "p99": 0.1858636399083482
+          }
+        },
+        "probes": 60,
+        "ryw_vector": 1.0,
+        "ryw_fts": 1.0,
+        "ryw_graph": null,
+        "ryw_fused": 1.0
+      }
+    }
+  ]
+}

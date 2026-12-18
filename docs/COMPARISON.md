@@ -66,43 +66,12 @@ leg). It comfortably beats the graph-less vector engines on fused recall. Relate
 engine here with all three signals and native fusion in one embedded store; see its note and
 [HEAD-TO-HEAD.md](HEAD-TO-HEAD.md).
 
-Where it stands, measured honestly against the exact oracle (component agreement at the
-`small` scale): **vector ≈ 0.99 and graph = 1.00 — essentially perfect**. Full-text was
-the one weak leg (~0.72) in the first run; the fork then upgraded `::fts` to **Okapi BM25**
-(tunable k1/b, single-query multi-term scoring) — see CHANGELOG-FORK — which lifts full-text
-agreement to ~0.88 and **fused recall@10 from ~0.75 to ~0.96, at parity with the BM25-native
-SQL engines**. The remaining gap is HNSW approximation, not scoring. (This is a worked
-example of the bench's purpose: it localized the deficit to FTS, the fix shipped, and the
-re-run validated it.)
+Where it stands, measured honestly against the exact oracle on `mnestic 0.21.0` (RocksDB backend, `ef_construction=128`, persisted BM25 corpus totals enabled, `durability=power`; full tables and run IDs in [RESULTS.md](RESULTS.md)):
 
-On **latency**, mnestic's **native `hybrid_search` is its fast path and the point of Bet 1a**:
-it fuses vector + full-text + graph in **one** call at ~41 ms p50 (small scale), vs ~162–175 ms
-for the decomposed three-query path that a non-fusing engine forces — the "one call vs three"
-win, on a capability (3-way fusion) no other engine here offers at all. Three latency lessons
-the bench drove out:
-
-1. The first BM25 cut made full-text ~10× slower via a per-query `avgdl` index scan; an O(1)
-   durable doc-stats counter restored it (decomposed p50 927→175 ms, p99 2.9 s→258 ms on the
-   SQLite wheel).
-2. **Re-measured on the RocksDB backend** — the one `mindgraph-rs` actually runs — with **real
-   sentence-transformer embeddings** (recorded in `results/sample/small-rocksdb-real.json`):
-   decomposed **p50 162 ms, p99 181 ms** (p50 marginally better than the SQLite wheel, and the
-   **tail markedly tighter — 181 vs 258 ms p99** — thanks to RocksDB's persistent page cache),
-   with native 3-way fusion at **41 ms p50**. The latency claims hold on the production backend.
-3. That same re-measure surfaced the next lever directly: HNSW+FTS **index build took ~89 s**
-   for 40k vectors (vs <0.1 s for sqlite-vec's no-build exact scan). That is exactly what the
-   bridge-gated build-path items target — **#4** (batch the per-index `.put()` loop) and **#7**
-   (HNSW `multi_get` for neighbor fetch) — now backed by a measured number on the real backend.
-
-All real, documented, and benchmark-grounded — not artifacts.
-
-> *Recall caveat for the RocksDB run:* its recall@10 is **0.88, not the synthetic run's 0.95**,
-> because the workload **text is synthetic vocabulary** — a real sentence-transformer cannot
-> embed `word4821 word221 …` meaningfully, which collapses the vector signal (LanceDB's k-means
-> even warns of duplicate vectors). Treat that run as a **latency/backend validation on
-> realistic dense float32 vectors**, not a recall result. The recall headline above stands on
-> the text-derived synthetic embeddings, where the vector signal is meaningful by construction;
-> a `--real-embeddings` run on *real* prose would not see this collapse.
+1. **Recall across all three signals:** At 40,000 chunks (`small`, intact median run `50319404651`), decomposed fused recall@10 is **1.000** (`0.967` strict fixed-tie order) and single-call 3-signal native fusion recall@10 is **0.999**. At 400,000 chunks (`medium`, intact median run `50326651044`), decomposed fused recall@10 is **0.973** (`0.947` strict) and single-call 3-signal native fusion recall@10 is **0.963**, matching DuckDB (**0.966**) and far ahead of graph-less LanceDB (**0.314** at 400k, **0.505** at 40k).
+2. **Query latency and scaling:** Single-call 3-signal `hybrid_search` runs in **8.37 ms p50** at 40k and **22.89 ms p50** at 400k; decomposed 3-query RRF runs in **9.74 ms p50** at 40k and **38.77 ms p50** at 400k (vs SQLite **28.96 ms** → **261.08 ms** as `sqlite-vec`'s brute-force scan scales linearly, and DuckDB **49.73 ms** → **114.03 ms**). For ~2% selective type-restricted vector search, a partial HNSW index answers in **2.27 ms p50** (`0.999` recall@10) at 40k and **4.58 ms p50** (`1.000` recall@10) at 400k.
+3. **Concurrent writes and freshness:** Under 20 concurrent writes/s, persisted BM25 totals keep fused query p99 at **13.31 ms** (40k) and **57.07 ms** (400k) with **100%** fused, full-text, and graph read-your-writes (**100%** standalone approximate HNSW vector RYW at 40k; **98%**, 59/60 probes, at 400k), whereas DuckDB's snapshot FTS index has **0%** keyword read-your-writes and LanceDB's mixed query p99 rises to **131.86 ms** at 400k.
+4. **Where mnestic loses:** Maintaining disk-resident HNSW layers and persisted BM25 postings synchronously inside one `power`-durable RocksDB `fsync` transaction makes single-row upsert slower (**5.31 ms p50** at 40k; **20.23 ms p50** at 400k) than SQLite (**0.52 / 0.84 ms**, no ANN index), LanceDB (**2.18 / 2.19 ms**, engine default without documented local fsync), and DuckDB (**3.59 / 4.02 ms**, no incremental FTS update). Standalone vector p50 (**4.00 / 16.77 ms**) also trails LanceDB (**2.18 / 3.72 ms**) and DuckDB (**3.09 / 5.66 ms**), and two-hop indexed SQL B-tree BFS lookups on SQLite (**1.71 / 2.82 ms**) beat Datalog (**3.01 / 3.81 ms**).
 
 ### SQLite (sqlite-vec + FTS5)
 All three signals in a single file. **sqlite-vec does an exact brute-force KNN scan** — so
