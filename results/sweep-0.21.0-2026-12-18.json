@@ -1,0 +1,518 @@
+{
+  "small": {
+    "scale": "small",
+    "n_runs": 3,
+    "median_run_id": 50319404651,
+    "median_cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "median_json_path": "results/latest-small.json",
+    "max_peak_rss_mb": 1237.1,
+    "rss_under_16gb": true,
+    "runs": [
+      {
+        "run_id": 50321198025,
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "generated_at": "2026-12-18T15:05:57Z",
+        "mnestic_native_fusion_p50_ms": 6.827,
+        "mnestic_decomposed_p50_ms": 7.724,
+        "mnestic_upsert_p50_ms": 4.578,
+        "mnestic_recall_at_10": 0.9986
+      },
+      {
+        "run_id": 50319404651,
+        "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "generated_at": "2026-12-18T14:57:11Z",
+        "mnestic_native_fusion_p50_ms": 8.371,
+        "mnestic_decomposed_p50_ms": 9.741,
+        "mnestic_upsert_p50_ms": 5.31,
+        "mnestic_recall_at_10": 0.9995
+      },
+      {
+        "run_id": 50321201539,
+        "cpu_model": "AMD EPYC 7763 64-Core Processor",
+        "generated_at": "2026-12-18T15:07:53Z",
+        "mnestic_native_fusion_p50_ms": 8.799,
+        "mnestic_decomposed_p50_ms": 10.414,
+        "mnestic_upsert_p50_ms": 5.48,
+        "mnestic_recall_at_10": 0.9987
+      }
+    ],
+    "raw_min_max": {
+      "mnestic": {
+        "fused_p50_ms": [
+          7.723517499997001,
+          10.413882499989313
+        ],
+        "fused_p95_ms": [
+          9.312628049995553,
+          12.231353599997874
+        ],
+        "fused_p99_ms": [
+          10.797102050002248,
+          13.645470109999563
+        ],
+        "upsert_p50_ms": [
+          4.578225999992469,
+          5.479822000040713
+        ],
+        "recall_at_10": [
+          0.9986,
+          0.9995
+        ],
+        "build_seconds": [
+          8.317214695999994,
+          9.755144470000033
+        ],
+        "mixed_query_p99_ms": [
+          12.139400060007121,
+          15.739293009991677
+        ],
+        "native_fusion_p50_ms": [
+          6.827499000003456,
+          8.799413500014452
+        ]
+      },
+      "sqlite": {
+        "fused_p50_ms": [
+          25.099070000010215,
+          41.143442499986804
+        ],
+        "fused_p95_ms": [
+          26.871603399978024,
+          42.41942880000238
+        ],
+        "fused_p99_ms": [
+          31.48087818998306,
+          43.60088350998012
+        ],
+        "upsert_p50_ms": [
+          0.5153790000065328,
+          0.5598329999543239
+        ],
+        "recall_at_10": [
+          0.9995,
+          0.9995
+        ],
+        "build_seconds": [
+          0.07470033600000647,
+          0.10229980700000851
+        ],
+        "mixed_query_p99_ms": [
+          33.108262200019,
+          46.57762172001865
+        ]
+      },
+      "duckdb": {
+        "fused_p50_ms": [
+          40.27421150001942,
+          57.75326299999506
+        ],
+        "fused_p95_ms": [
+          50.6219114500027,
+          71.76789855004131
+        ],
+        "fused_p99_ms": [
+          58.010896619992984,
+          77.7890975100729
+        ],
+        "upsert_p50_ms": [
+          3.4819819999825086,
+          3.981791000001067
+        ],
+        "recall_at_10": [
+          0.9952,
+          0.9972
+        ],
+        "build_seconds": [
+          2.8633889089999798,
+          3.4051071610000463
+        ],
+        "mixed_query_p99_ms": [
+          57.729623000014385,
+          83.72688226006403
+        ]
+      },
+      "lancedb": {
+        "fused_p50_ms": [
+          3.4064130000217574,
+          4.718976499987093
+        ],
+        "fused_p95_ms": [
+          3.8233463999716832,
+          5.21769824993612
+        ],
+        "fused_p99_ms": [
+          4.379616229983867,
+          6.0633443799792985
+        ],
+        "upsert_p50_ms": [
+          2.18160900010389,
+          2.6287249999654705
+        ],
+        "recall_at_10": [
+          0.5052,
+          0.5091
+        ],
+        "build_seconds": [
+          4.338337029999991,
+          6.700919560999978
+        ],
+        "mixed_query_p99_ms": [
+          78.79584039999148,
+          134.65196769998326
+        ],
+        "native_fusion_p50_ms": [
+          2.538047999991022,
+          3.616888999999901
+        ]
+      }
+    },
+    "within_vm_ratios_min_max": {
+      "sqlite": {
+        "eng_decomposed_over_mnestic_decomposed_p50": [
+          2.9733437573172683,
+          3.950826456898186
+        ],
+        "eng_decomposed_over_mnestic_native_p50": [
+          3.460039163455443,
+          4.675702818138872
+        ],
+        "mnestic_upsert_over_eng_upsert_p50": [
+          8.350510800277862,
+          10.303207930348995
+        ]
+      },
+      "duckdb": {
+        "eng_decomposed_over_mnestic_decomposed_p50": [
+          5.105191801893025,
+          5.5457955282340015
+        ],
+        "eng_decomposed_over_mnestic_native_p50": [
+          5.898823493053464,
+          6.563308225019793
+        ],
+        "mnestic_upsert_over_eng_upsert_p50": [
+          1.3148333334335063,
+          1.4778167064862187
+        ]
+      },
+      "lancedb": {
+        "eng_decomposed_over_mnestic_decomposed_p50": [
+          0.44104425218471766,
+          0.48037206440968994
+        ],
+        "eng_decomposed_over_mnestic_native_p50": [
+          0.49892544839919173,
+          0.5590023527542343
+        ],
+        "mnestic_upsert_over_eng_upsert_p50": [
+          1.741614661119975,
+          2.4340094855447396
+        ]
+      }
+    },
+    "losing_legs_in_r_star": [
+      {
+        "metric": "incremental_upsert_ms.p50",
+        "mnestic_ms": 5.31,
+        "winner": "sqlite",
+        "winner_ms": 0.52
+      },
+      {
+        "metric": "leg_latency_ms.graph.p50",
+        "mnestic_ms": 3.01,
+        "winner": "sqlite",
+        "winner_ms": 1.71
+      },
+      {
+        "metric": "incremental_upsert_ms.p50",
+        "mnestic_ms": 5.31,
+        "winner": "duckdb",
+        "winner_ms": 3.59
+      },
+      {
+        "metric": "leg_latency_ms.vector.p50",
+        "mnestic_ms": 4.0,
+        "winner": "duckdb",
+        "winner_ms": 3.09
+      },
+      {
+        "metric": "incremental_upsert_ms.p50",
+        "mnestic_ms": 5.31,
+        "winner": "lancedb",
+        "winner_ms": 2.18
+      },
+      {
+        "metric": "leg_latency_ms.vector.p50",
+        "mnestic_ms": 4.0,
+        "winner": "lancedb",
+        "winner_ms": 2.18
+      },
+      {
+        "metric": "decomposed_fused_latency_ms.p50",
+        "mnestic_ms": 9.74,
+        "winner": "lancedb",
+        "winner_ms": 4.68,
+        "note": "lancedb recall@10=0.505 (no graph leg)"
+      }
+    ],
+    "median_artifact_name": "reference-small-mnestic-0.21.0-rocksdb-efc128-power-ftsp1-50319404651"
+  },
+  "medium": {
+    "scale": "medium",
+    "n_runs": 3,
+    "median_run_id": 50326651044,
+    "median_cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "median_json_path": "results/latest-medium.json",
+    "max_peak_rss_mb": 6682.4,
+    "rss_under_16gb": true,
+    "runs": [
+      {
+        "run_id": 50319410201,
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "generated_at": "2026-12-18T15:26:29Z",
+        "mnestic_native_fusion_p50_ms": 20.567,
+        "mnestic_decomposed_p50_ms": 32.204,
+        "mnestic_upsert_p50_ms": 16.889,
+        "mnestic_recall_at_10": 0.9616
+      },
+      {
+        "run_id": 50326651044,
+        "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+        "generated_at": "2026-12-18T16:06:06Z",
+        "mnestic_native_fusion_p50_ms": 22.885,
+        "mnestic_decomposed_p50_ms": 38.768,
+        "mnestic_upsert_p50_ms": 20.229,
+        "mnestic_recall_at_10": 0.9728
+      },
+      {
+        "run_id": 50326655741,
+        "cpu_model": "AMD EPYC 7763 64-Core Processor",
+        "generated_at": "2026-12-18T16:22:59Z",
+        "mnestic_native_fusion_p50_ms": 31.727,
+        "mnestic_decomposed_p50_ms": 49.583,
+        "mnestic_upsert_p50_ms": 25.441,
+        "mnestic_recall_at_10": 0.9708
+      }
+    ],
+    "raw_min_max": {
+      "mnestic": {
+        "fused_p50_ms": [
+          32.203705499995294,
+          49.58336749996306
+        ],
+        "fused_p95_ms": [
+          40.584660149971796,
+          60.856050649772435
+        ],
+        "fused_p99_ms": [
+          52.38399898003251,
+          72.98242893976294
+        ],
+        "upsert_p50_ms": [
+          16.88888900002894,
+          25.44104399976277
+        ],
+        "recall_at_10": [
+          0.9616,
+          0.9728
+        ],
+        "build_seconds": [
+          156.58718660300002,
+          173.42319435699983
+        ],
+        "mixed_query_p99_ms": [
+          50.721973640065734,
+          79.1595905000122
+        ],
+        "native_fusion_p50_ms": [
+          20.566770000016277,
+          31.72730899996168
+        ]
+      },
+      "sqlite": {
+        "fused_p50_ms": [
+          224.2653844999154,
+          385.2442695001628
+        ],
+        "fused_p95_ms": [
+          233.9673725500688,
+          390.63846169997305
+        ],
+        "fused_p99_ms": [
+          258.94607358000144,
+          394.9490065797363
+        ],
+        "upsert_p50_ms": [
+          0.8140100001128303,
+          1.0401500003354158
+        ],
+        "recall_at_10": [
+          0.9995,
+          0.9995
+        ],
+        "build_seconds": [
+          0.7874169709999705,
+          1.122380450000037
+        ],
+        "mixed_query_p99_ms": [
+          274.6281180000665,
+          423.55819024987795
+        ]
+      },
+      "duckdb": {
+        "fused_p50_ms": [
+          86.33946000009018,
+          145.9441400002106
+        ],
+        "fused_p95_ms": [
+          104.49008145014886,
+          174.73017504962627
+        ],
+        "fused_p99_ms": [
+          113.35982310016107,
+          188.22453811010746
+        ],
+        "upsert_p50_ms": [
+          3.37843499983137,
+          4.615534000549815
+        ],
+        "recall_at_10": [
+          0.9633,
+          0.9656
+        ],
+        "build_seconds": [
+          53.33332901099993,
+          71.86127276800016
+        ],
+        "mixed_query_p99_ms": [
+          145.69704588018794,
+          231.18105523997662
+        ]
+      },
+      "lancedb": {
+        "fused_p50_ms": [
+          6.094757000028039,
+          10.150349000014103
+        ],
+        "fused_p95_ms": [
+          8.093339449874291,
+          12.149807950390821
+        ],
+        "fused_p99_ms": [
+          9.250542190002307,
+          12.89017415001581
+        ],
+        "upsert_p50_ms": [
+          2.190511000208062,
+          3.02261799970438
+        ],
+        "recall_at_10": [
+          0.3137,
+          0.327
+        ],
+        "build_seconds": [
+          9.168076681000002,
+          15.759037165999871
+        ],
+        "mixed_query_p99_ms": [
+          120.36965145008703,
+          201.81128749982236
+        ],
+        "native_fusion_p50_ms": [
+          2.8021344999160647,
+          4.583756499869196
+        ]
+      }
+    },
+    "within_vm_ratios_min_max": {
+      "sqlite": {
+        "eng_decomposed_over_mnestic_decomposed_p50": [
+          6.734493487232087,
+          7.769626972198889
+        ],
+        "eng_decomposed_over_mnestic_native_p50": [
+          10.904258884586055,
+          12.142355643859618
+        ],
+        "mnestic_upsert_over_eng_upsert_p50": [
+          20.747765995120407,
+          24.4590145570916
+        ]
+      },
+      "duckdb": {
+        "eng_decomposed_over_mnestic_decomposed_p50": [
+          2.6810411615552376,
+          2.943409198665648
+        ],
+        "eng_decomposed_over_mnestic_native_p50": [
+          4.198007757174405,
+          4.982597378226359
+        ],
+        "mnestic_upsert_over_eng_upsert_p50": [
+          4.999027360559527,
+          5.512047792678413
+        ]
+      },
+      "lancedb": {
+        "eng_decomposed_over_mnestic_decomposed_p50": [
+          0.18925638852426252,
+          0.20471277994625245
+        ],
+        "eng_decomposed_over_mnestic_native_p50": [
+          0.29634001839001534,
+          0.33881037878198345
+        ],
+        "mnestic_upsert_over_eng_upsert_p50": [
+          5.79020756370925,
+          9.23470824760869
+        ]
+      }
+    },
+    "losing_legs_in_r_star": [
+      {
+        "metric": "incremental_upsert_ms.p50",
+        "mnestic_ms": 20.23,
+        "winner": "sqlite",
+        "winner_ms": 0.84
+      },
+      {
+        "metric": "leg_latency_ms.graph.p50",
+        "mnestic_ms": 3.81,
+        "winner": "sqlite",
+        "winner_ms": 2.82
+      },
+      {
+        "metric": "incremental_upsert_ms.p50",
+        "mnestic_ms": 20.23,
+        "winner": "duckdb",
+        "winner_ms": 4.02
+      },
+      {
+        "metric": "leg_latency_ms.vector.p50",
+        "mnestic_ms": 16.77,
+        "winner": "duckdb",
+        "winner_ms": 5.66
+      },
+      {
+        "metric": "incremental_upsert_ms.p50",
+        "mnestic_ms": 20.23,
+        "winner": "lancedb",
+        "winner_ms": 2.19
+      },
+      {
+        "metric": "leg_latency_ms.vector.p50",
+        "mnestic_ms": 16.77,
+        "winner": "lancedb",
+        "winner_ms": 3.72
+      },
+      {
+        "metric": "decomposed_fused_latency_ms.p50",
+        "mnestic_ms": 38.77,
+        "winner": "lancedb",
+        "winner_ms": 7.75,
+        "note": "lancedb recall@10=0.314 (no graph leg)"
+      }
+    ],
+    "median_artifact_name": "reference-medium-mnestic-0.21.0-rocksdb-efc128-power-ftsp1-50326651044"
+  }
+}
